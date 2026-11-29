@@ -3,3 +3,4 @@
 const _numero = String.fromEnvironment('VERSION', defaultValue: 'essai');
 const _commit = String.fromEnvironment('COMMIT');
 const versionApplication = _commit == '' ? _numero : '$_numero ($_commit)';
+const numeroVersion = _numero;

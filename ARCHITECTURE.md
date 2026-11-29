@@ -40,7 +40,7 @@ derniers messages, et ne sait rien lire, car tout est chiffré par foyer.
 | `lib/donnees/catalogue_commun.dart`, `signature.dart`, `moderation.dart` | catalogue commun à tous les foyers : publication, signature, filtrage des apports |
 | `lib/donnees/reparation.dart` | réparations au démarrage (emplacements perdus, homonymes) |
 | `lib/donnees/sauvegarde*.dart` | copies de sauvegarde automatiques |
-| `lib/donnees/mise_a_jour*.dart` | mise à jour depuis l'application (fiche `version.json` du serveur, téléchargement, installation) |
+| `lib/donnees/mise_a_jour*.dart` | mise à jour depuis l'application (fiche `version.json` du serveur, téléchargement, installation) ; 29/11/2026 : toutes les applications, hors démonstration seulement vers un numéro de version plus récent du dépôt officiel |
 | `lib/donnees/messages.dart`, `notifications_telephone.dart`, `envoi.dart` | messages du foyer (ntfy, Firebase), mails, tickets PDF |
 | `lib/donnees/import_texte.dart`, `recette_ingredients.dart` | lecture d'une liste collée, d'une recette ; `RecetteLue` (critères, temps, `ingredientsPour(n)`), `FiltreRecettes` (recherche titre + ingrédients, « ou » dans un critère, « et » entre critères), `ajusterQuantite` |
 | `lib/ecrans/travail.dart` + `travail/*.dart` | écrans de travail : nouvelle liste, préparation, ligne d'article, promotion, courses, consultation |

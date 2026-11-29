@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'demonstration.dart';
+import 'version.dart' show numeroVersion;
 import 'mise_a_jour_io.dart' if (dart.library.js_interop) 'mise_a_jour_web.dart' as plateforme;
 import 'modele.dart' show Etat, EtatChargement;
 
@@ -28,8 +29,8 @@ class MiseAJour extends ChangeNotifier {
   MiseAJour._();
   static final instance = MiseAJour._();
 
-  /// 18/11/2026 : la démonstration d'abord. Coupé dans les essais.
-  static bool active = demonstration;
+  /// 18/11/2026 : la démonstration d'abord ; 29/11/2026 (Aristide) : toutes les applications. Coupé dans les essais.
+  static bool active = true;
 
   /// Les versions d'essai (chaque compilation) plutôt que les versions clôturées : la démonstration les suit.
   static bool get essai => demonstration && _compteEssai.isNotEmpty;
@@ -83,7 +84,10 @@ class MiseAJour extends ChangeNotifier {
         publie = j[appli.$1] as String?;
         version = j['version'] as String?;
       }
-      final nouveau = (publie == null || publie.isEmpty || publie == _commit) ? null : publie;
+      // 29/11/2026 : hors démonstration, seule une version clôturée plus récente est proposée (une version
+      // d'essai installée à la main, plus récente que le dépôt officiel, ne revient pas en arrière).
+      final plusRecente = demonstration || kIsWeb || (version != null && versionPlusRecente(version!, numeroVersion));
+      final nouveau = (publie == null || publie.isEmpty || publie == _commit || !plusRecente) ? null : publie;
       if (nouveau != disponible) {
         disponible = nouveau;
         notifyListeners();
@@ -92,6 +96,17 @@ class MiseAJour extends ChangeNotifier {
       // Sans réseau : on réessaiera au prochain retour dans l'application.
       debugPrint('Mise à jour : $e');
     }
+  }
+
+  /// Vrai si [a] (« 1.0.1 ») est plus récente que [b] (« 1.0.0 ») ; un numéro illisible (« essai ») compte pour 0.
+  static bool versionPlusRecente(String a, String b) {
+    List<int> n(String v) => [for (final x in v.split('+').first.split('.')) int.tryParse(x) ?? 0];
+    final x = n(a), y = n(b);
+    for (var i = 0; i < 3; i++) {
+      final u = i < x.length ? x[i] : 0, v = i < y.length ? y[i] : 0;
+      if (u != v) return u > v;
+    }
+    return false;
   }
 
   void ecarter() {
