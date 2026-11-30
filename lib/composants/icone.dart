@@ -27,7 +27,7 @@ class Icone extends StatelessWidget {
         child: SizedBox(width: t, height: t, child: symbole.$2 ? Transform.flip(flipX: true, child: image) : image),
       );
     }
-    // 20/11/2026 (Aristide) : sa cocotte pour tout ce qui touche aux recettes.
+    // 20/11/2026 (Aristide) : son image pour tout ce qui touche aux recettes (cocotte, puis livre de cuisine le 30/11/2026).
     if (icon == Icons.restaurant_menu_outlined || icon == Icons.menu_book_outlined) {
       return Semantics(
         label: semanticLabel,
