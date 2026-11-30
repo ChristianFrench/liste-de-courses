@@ -72,7 +72,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                       key: const ValueKey('bouton-recette'),
                       child: _BoutonBascule(
                         actif: false,
-                        image: 'assets/recettes/recettes-de-cuisine.png',
+                        image: 'assets/recettes/livre-de-cuisine.png', // 30/11/2026 : livre d'Aristide
                         libelle: 'Ajouter les ingrédients d\'une recette',
                         onTap: () => _recette(l),
                       ),
