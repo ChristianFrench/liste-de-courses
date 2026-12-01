@@ -243,8 +243,8 @@ class FiltreRecettes {
   }
 
   bool garde(RecetteLue r) {
-    final f = normaliser(texte);
-    if (f.isNotEmpty && !normaliser(r.titre).contains(f) && !r.ingredients.any((i) => normaliser(i).contains(f))) return false;
+    // 01/12/2026 (Aristide) : chaque mot (hors mots de liaison) doit se trouver dans le titre.
+    if (!titreContient(r.titre, motsRecherche(texte))) return false;
     bool un(String critere, Iterable<String> valeurs) {
       final c = choix[critere]!;
       return c.isEmpty || valeurs.any(c.contains);

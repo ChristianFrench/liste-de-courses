@@ -203,7 +203,7 @@ ACCUEIL = f'''<div class="une">
 VISITE = [  # (capture, titre, texte, points)
     ('01 Accueil', 'L\'accueil', 'Tout ce qui est en cours, d\'un coup d\'œil : les listes en préparation, celles à faire et les courses commencées.',
      ['« Comment ça marche » rappelle les quatre étapes, de la recette aux courses.', 'Touchez une liste pour ce que vous pouvez en faire.']),
-    ('18 Recettes', 'Les recettes', '{recettes} recettes de tous les jours, rangées par type : entrées, plats, desserts… On cherche par le nom ou un ingrédient.',
+    ('18 Recettes', 'Les recettes', '{recettes} recettes de tous les jours, rangées par type : entrées, plats, desserts… On cherche avec les mots du nom.',
      ['Les boutons à icône filtrent : saison, temps, difficulté, régime, coût…', 'Chaque recette a sa photo.']),
     ('18 Fiche', 'Une recette', 'Des étapes courtes et des ingrédients simples, avec leur quantité : facile à cuisiner.',
      ['On coche ce qu\'il faut acheter : le placard est déjà décoché.', '« Noter les ingrédients » : ils iront dans la prochaine liste, à leur place dans les rayons.', '− et + : pour 2 ou pour 8 personnes.']),
@@ -226,7 +226,7 @@ VISITE = [  # (capture, titre, texte, points)
 VISITE_DETAIL = [  # visite détaillée, 20 étapes (04/11/2026, Aristide)
     ('01 Accueil', 'L\'accueil', 'Tout ce qui est en cours, d\'un coup d\'œil : les listes en préparation, celles à faire et les courses commencées.',
      ['« Comment ça marche » rappelle les quatre étapes, de la recette aux courses.', 'Touchez une liste pour ce que vous pouvez en faire.', 'Les recettes choisies attendent ici d\'être cuisinées.', 'Le nuage en haut à droite indique l\'état du partage avec le foyer.']),
-    ('18 Recettes', 'Les recettes', '{recettes} recettes de tous les jours, rangées par type : entrées, plats, desserts… On cherche par le nom ou un ingrédient.',
+    ('18 Recettes', 'Les recettes', '{recettes} recettes de tous les jours, rangées par type : entrées, plats, desserts… On cherche avec les mots du nom.',
      ['Les boutons à icône filtrent : saison, temps, difficulté, régime, coût…', 'Chaque recette a sa photo.']),
     ('18 Fiche', 'Une recette', 'Des étapes courtes et des ingrédients simples, avec leur quantité : facile à cuisiner.',
      ['On coche ce qu\'il faut acheter : le placard est déjà décoché.', '« Noter les ingrédients » : ils iront dans la prochaine liste, à leur place dans les rayons.', '− et + : pour 2 ou pour 8 personnes.']),

@@ -12,7 +12,7 @@ import '../navigation.dart';
 import '../theme.dart';
 
 // Gérer › Courses › Catalogue des recettes (19/11/2026, Aristide) : consulter les recettes hors de la préparation.
-// Rangées par type (Entrée, Plat…), un champ pour chercher (titre ou ingrédient), des filtres combinables (20/11/2026) ;
+// Rangées par type (Entrée, Plat…), un champ pour chercher (mots du titre, 01/12/2026), des filtres combinables (20/11/2026) ;
 // une recette s'ouvre sur sa fiche.
 
 class EcranRecettes extends StatefulWidget {
@@ -199,7 +199,7 @@ String resumeRecette(RecetteLue r) => [
       if (r.difficulte != null) r.difficulte!,
     ].join(' · ');
 
-/// Le champ « Chercher une recette » (titre ou ingrédient), avec le micro.
+/// Le champ « Chercher une recette » (mots du titre en « et », sans les mots de liaison), avec le micro.
 class ChampRechercheRecette extends StatelessWidget {
   const ChampRechercheRecette({super.key, required this.champ, required this.onTexte, this.cle});
   final TextEditingController champ;
@@ -212,7 +212,7 @@ class ChampRechercheRecette extends StatelessWidget {
         controller: champ,
         style: Charte.texte(15),
         decoration: InputDecoration(
-          labelText: 'Chercher une recette ou un ingrédient',
+          labelText: 'Chercher une recette',
           prefixIcon: const Icon(Icons.search),
           suffixIcon: BoutonMicro(controleur: champ, onTexte: onTexte),
         ),

@@ -319,7 +319,7 @@ class _Etapes extends StatelessWidget {
         'Je choisis mes recettes',
         [
           'Avant de préparer la liste, et seulement si vous le souhaitez : dans l\'onglet Recettes, cherchez une recette '
-              'par son nom ou un ingrédient, ou filtrez-les avec les boutons à icône.',
+              'par les mots de son nom, ou filtrez-les avec les boutons à icône.',
           'Sur la recette, cochez les ingrédients à acheter (ceux du placard sont décochés), puis touchez « Noter les '
               'ingrédients » : la recette va dans la note préparée, commune à tout le foyer.',
           'Aucune liste n\'est nécessaire. Quand une liste est en préparation, les recettes notées apparaissent en tête, '

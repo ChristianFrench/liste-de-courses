@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../composants/composants.dart' show Bouton, confirmer, demanderTexte;
 import '../donnees/moderation.dart' show Moderation;
 import 'console_commun.dart';
+import '../donnees/import_texte.dart' show motsRecherche, titreContient;
 import '../donnees/journal_catalogue.dart';
 import '../donnees/recettes.dart';
 import '../donnees/recettes_communes.dart';
@@ -265,14 +266,15 @@ class _PageRecettesState extends State<PageRecettes> {
 
   void _chercher(BaseRecettes b, String v) {
     recherche = v;
-    final q = _plat(v.trim());
-    _resultats = q.length < 2
+    // 01/12/2026 (Aristide) : tous les mots (hors mots de liaison), dans le titre.
+    final mots = motsRecherche(v);
+    _resultats = v.trim().length < 2 || mots.isEmpty
         ? const []
         : [
             for (final MapEntry(key: t, value: s) in _arbre(b).entries)
               for (final l in s.values)
                 for (final r in l)
-                  if (_plat(r.titre).contains(q) || r.ingredients.any((i) => _plat(i).contains(q))) '$t|${r.id}',
+                  if (titreContient(r.titre, mots)) '$t|${r.id}',
           ];
     _indice = 0;
     if (_resultats.isEmpty) {
@@ -437,7 +439,7 @@ class _PageRecettesState extends State<PageRecettes> {
     final toutes = {for (final MapEntry(key: t, value: s) in arbre.entries) for (final st in s.keys) '$t|$st'};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BarreConsole(
-        aideRecherche: 'Une recette ou un ingrédient',
+        aideRecherche: 'Mots du titre de la recette',
         recherche: recherche,
         onChercher: (v) => _chercher(b, v),
         onSuivant: () => _allerA(b, _indice + 1),

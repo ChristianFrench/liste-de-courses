@@ -44,6 +44,26 @@ String normaliser(String t) {
   return s.replaceAll(RegExp(r'[^a-z0-9%]+'), ' ').trim();
 }
 
+/// Mots de liaison ignorés par la recherche des recettes (01/12/2026, Aristide), écrits comme [normaliser] les rend.
+const motsDeLiaison = {
+  'a', 'au', 'aux', 'avec', 'de', 'du', 'des', 'd', 'le', 'la', 'les', 'l', 'un', 'une', 'et', 'ou', 'en', 'pour',
+  'par', 'sur', 'sous', 'dans', 'chez', 'facon', 'y', 'son', 'sa', 'ses', 'leur', 'ce', 'cet', 'cette',
+};
+
+/// Les mots d'une recherche de recettes (01/12/2026, Aristide) : sans accents ni majuscules, sans les mots de
+/// liaison, au singulier (« tomates » trouve « tomate » et « tomates »).
+List<String> motsRecherche(String texte) => [
+      for (final m in normaliser(texte).split(' '))
+        if (m.isNotEmpty && !motsDeLiaison.contains(m)) m.length > 3 && (m.endsWith('s') || m.endsWith('x')) ? m.substring(0, m.length - 1) : m,
+    ];
+
+/// Vrai si chaque mot de [mots] figure dans le titre (« et » entre les mots). Les ingrédients ne comptent pas
+/// (01/12/2026, Aristide : « poisson en croûte de sel » ne doit pas trouver toutes les recettes avec du sel).
+bool titreContient(String titre, List<String> mots) {
+  final t = normaliser(titre);
+  return mots.every(t.contains);
+}
+
 /// Mot au singulier, pour comparer « tomates » et « tomate », « poireaux » et « poireau ».
 String _singulier(String m) {
   if (m.length > 3 && m.endsWith('aux')) return '${m.substring(0, m.length - 3)}al';

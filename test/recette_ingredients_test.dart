@@ -75,9 +75,19 @@ void main() {
     const maison = RecetteLue('Gratin', ['Pommes de terre'], types: ['Plats']);
     final f = FiltreRecettes();
     expect(f.garde(r) && f.garde(maison), isTrue);
+    // 01/12/2026 (Aristide) : les mots du titre seulement, tous en « et », mots de liaison ignorés,
+    // pluriels, majuscules et accents sans effet.
     f.texte = 'lait';
-    expect(f.garde(r), isTrue, reason: 'un ingrédient trouve la recette');
-    expect(f.garde(maison), isFalse);
+    expect(f.garde(r), isFalse, reason: 'les ingrédients ne comptent pas');
+    const poisson = RecetteLue('Poisson en croûte de sel', ['Sel', 'Bar'], types: ['Plats']);
+    const bar = RecetteLue('Bar grillé', ['Sel', 'Poisson'], types: ['Plats']);
+    f.texte = 'Poissons en CROUTE de sel';
+    expect(f.garde(poisson), isTrue);
+    expect(f.garde(bar), isFalse);
+    f.texte = 'gratin avec lait';
+    expect(f.garde(maison), isFalse, reason: 'il manque lait');
+    f.texte = 'au avec des';
+    expect(f.garde(maison) && f.garde(r), isTrue, reason: 'rien que des mots de liaison : tout');
     f.texte = '';
     f.choix['Type']!.addAll(['Dessert', 'Plats']);
     expect(f.garde(r) && f.garde(maison), isTrue, reason: '« ou » dans un critère');
