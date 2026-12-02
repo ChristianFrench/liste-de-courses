@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liste_de_courses/donnees/classement_recettes.dart';
 import 'package:liste_de_courses/donnees/recette_ingredients.dart';
+import 'package:liste_de_courses/donnees/import_texte.dart' show motsRecherche, texteContient;
 
 void main() {
   test('nom d\'un ingrédient : quantité, unité et précisions retirées', () {
@@ -113,5 +114,12 @@ void main() {
     final italiennes = rs.where(f.garde).toList();
     expect(italiennes, isNotEmpty);
     expect(italiennes.every((x) => x.origine == 'Italie'), isTrue);
+  });
+
+  test('recherche généralisée : tous les mots, mots de liaison ignorés, singulier (02/12/2026)', () {
+    expect(motsRecherche('Les tomates avec des oeufs'), ['tomate', 'oeuf']);
+    expect(motsRecherche('pois au noix'), ['pois', 'noix'], reason: 'mots courts gardés');
+    expect(texteContient(['Camembert', 'Président'], motsRecherche('président camembert')), isTrue);
+    expect(texteContient(['Camembert', 'Lactalis'], motsRecherche('président camembert')), isFalse);
   });
 }

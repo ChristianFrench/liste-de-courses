@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../composants/composants.dart';
 import '../composants/pictogramme.dart' show Pictogramme, cleUnivers, cleRayon, cleSecteur, cleChoixRayon, cleChoixSecteur;
 import '../composants/signe_perso.dart';
+import '../donnees/import_texte.dart' show motsRecherche, texteContient;
 import '../donnees/sauvegarde.dart';
 import '../donnees/modele.dart';
 import '../donnees/univers.dart';
@@ -871,10 +872,11 @@ class _EcranCatalogueState extends State<EcranCatalogue> {
     return ListenableBuilder(
       listenable: Listenable.merge([etat, Retractables.i]),
       builder: (context, _) {
-        final r = recherche.toLowerCase();
-        bool garde(Produit p) =>
-            p.nom.toLowerCase().contains(r) || p.marqueIds.any((id) => (etat.marque(id)?.nom.toLowerCase() ?? '').contains(r));
-        final trouves = r.length < 2 ? <Produit>[] : ([for (final p in etat.produitsVisibles) if (garde(p)) p]..sort((a, b) => a.nom.compareTo(b.nom)));
+        // 02/12/2026 (Aristide) : tous les mots tapés (mots de liaison ignorés), dans le nom ou ses marques.
+        final r = recherche.trim();
+        final mots = motsRecherche(r);
+        bool garde(Produit p) => texteContient([p.nom, for (final id in p.marqueIds) etat.marque(id)?.nom ?? ''], mots);
+        final trouves = r.length < 2 || mots.isEmpty ? <Produit>[] : ([for (final p in etat.produitsVisibles) if (garde(p)) p]..sort((a, b) => a.nom.compareTo(b.nom)));
         final nonRanges = [for (final p in etat.produitsVisibles) if (etat.secteurCatalogue(p.id) == null) p]..sort((a, b) => a.nom.compareTo(b.nom));
         final perso = etat.produitsAjoutes.length;
         final parUnivers = <String, List<Rayon>>{

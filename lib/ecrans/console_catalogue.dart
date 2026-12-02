@@ -6,10 +6,10 @@ import 'package:flutter/services.dart';
 import '../composants/composants.dart';
 import '../composants/icone.dart';
 import '../composants/pictogramme.dart';
+import '../donnees/import_texte.dart' show motsRecherche, texteContient, titreContient;
 import '../donnees/catalogue_commun.dart';
 import '../donnees/catalogue_type.dart';
 import '../donnees/journal_catalogue.dart';
-import '../donnees/moderation.dart' show Moderation;
 import '../navigation.dart';
 import '../theme.dart';
 import '../donnees/univers.dart';
@@ -45,10 +45,10 @@ Future<String?> choisirDansBibliotheque(BuildContext context, {required String t
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, maj) {
-        final f = filtre.trim().toLowerCase();
+        final f = motsRecherche(filtre);
         final images = [
           for (final c in toutesLesImages)
-            if (f.isEmpty || c.replaceAll('-', ' ').contains(f) || nomImage(c).toLowerCase().contains(f)) c
+            if (texteContient([c.replaceAll('-', ' '), nomImage(c)], f)) c
         ];
         return Dialog(
           backgroundColor: Charte.blanc,
@@ -190,19 +190,19 @@ class _CatalogueLargeState extends State<CatalogueLarge> {
   Object? get _trouve => _resultats.isEmpty ? null : _resultats[_indice];
   final _cleTrouve = GlobalKey();
 
-  static String _plat(String t) => Moderation.sansAccents(t.toLowerCase()).replaceAll('œ', 'oe');
 
   void _chercher(String v) {
     recherche = v;
-    final q = _plat(v.trim());
+    // 02/12/2026 (Aristide) : tous les mots tapés, mots de liaison ignorés.
+    final q = motsRecherche(v);
     final r = <Object>[];
-    if (q.length >= 2) {
+    if (v.trim().length >= 2 && q.isNotEmpty) {
       for (final x in _rayonsDansLOrdre()) {
-        if (_plat(x.nom).contains(q)) r.add(x);
+        if (titreContient(x.nom, q)) r.add(x);
         for (final sc in x.secteurs) {
-          if (_plat(sc.nom).contains(q)) r.add(sc);
+          if (titreContient(sc.nom, q)) r.add(sc);
           for (final p in _produitsTries(sc)) {
-            if (_plat(p.nom).contains(q)) r.add(p);
+            if (titreContient(p.nom, q)) r.add(p);
           }
         }
       }

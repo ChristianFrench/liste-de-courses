@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../composants/composants.dart';
 import '../composants/icone.dart';
+import '../donnees/import_texte.dart' show motsRecherche, texteContient, titreContient;
 import '../donnees/catalogue_commun.dart';
 import '../donnees/catalogue_type.dart';
-import '../donnees/moderation.dart' show Moderation;
 import '../donnees/modele.dart';
 import '../donnees/univers.dart' show autresRayons;
 import '../navigation.dart';
@@ -183,18 +183,19 @@ class _CatalogueMarquesLargeState extends State<CatalogueMarquesLarge> {
     return l;
   }
 
-  static String _plat(String t) => Moderation.sansAccents(t.toLowerCase()).replaceAll('œ', 'oe');
 
   void _chercher(String v) {
     recherche = v;
-    final q = _plat(v.trim());
+    // 02/12/2026 (Aristide) : tous les mots tapés (mots de liaison ignorés), dans la marque ou la marque et
+    // le nom d'un de ses produits (« président camembert »).
+    final q = motsRecherche(v);
     final d = _parDomaine();
-    _resultats = q.length < 2
+    _resultats = v.trim().length < 2 || q.isEmpty
         ? const []
         : [
             for (final MapEntry(key: u, value: marques) in d.entries)
               for (final MapEntry(key: m, value: produits) in marques.entries)
-                if (_plat(m).contains(q) || produits.any((x) => _plat(x.$3.nom).contains(q))) '$u|$m',
+                if (titreContient(m, q) || produits.any((x) => texteContient([m, x.$3.nom], q))) '$u|$m',
           ];
     _indice = 0;
     if (_resultats.isEmpty) {
@@ -208,12 +209,12 @@ class _CatalogueMarquesLargeState extends State<CatalogueMarquesLarge> {
     if (_resultats.isEmpty) return;
     _indice = i % _resultats.length;
     final cle = _resultats[_indice];
-    final q = _plat(recherche.trim());
+    final q = motsRecherche(recherche);
     setState(() {
       choisie = cle;
       domainesFermes.remove(cle.split('|').first);
       // Trouvée par un de ses produits : la marque se déplie pour le montrer.
-      if (!_plat(cle.split('|').last).contains(q)) ouvertes.add(cle);
+      if (!titreContient(cle.split('|').last, q)) ouvertes.add(cle);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_defilement.hasClients) return;

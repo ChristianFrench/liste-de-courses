@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../donnees/import_texte.dart' show normaliser;
+import '../donnees/import_texte.dart' show motsDeLiaison, normaliser, singulierRecherche;
 import '../donnees/modele.dart';
 import '../theme.dart';
 import 'icone.dart';
@@ -14,7 +14,8 @@ const premiersResultats = 8;
 
 /// 10/11/2026 (Aristide) : petits mots sans grand sens, ignorés dans les noms et dans le texte tapé
 /// (« pou » ne ramène plus tous les « … pour chat »). « sans » reste : « sans sel », « sans gluten ».
-const motsOutils = {'a', 'au', 'aux', 'avec', 'd', 'de', 'des', 'du', 'en', 'et', 'l', 'la', 'le', 'les', 'ou', 'par', 'pour', 'sur', 'un', 'une'};
+/// 02/12/2026 (Aristide, « généralisez ») : la même liste que la recherche des recettes.
+const motsOutils = motsDeLiaison;
 
 /// Mots d'un texte normalisé, sans les mots outils (tous gardés s'il n'y a que des mots outils).
 List<String> motsUtiles(String n) {
@@ -27,7 +28,8 @@ List<String> motsUtiles(String n) {
 /// chaque mot tapé doit commencer un mot du nom. Ceux dont le nom commence par le texte viennent d'abord,
 /// chaque groupe par ordre alphabétique.
 List<Produit> chercherProduits(Iterable<Produit> produits, String texte, {int max = 40}) {
-  final q = motsUtiles(normaliser(texte));
+  // 02/12/2026 : chaque mot tapé au singulier (« tomates » trouve « Tomate »).
+  final q = motsUtiles(normaliser(texte)).map(singulierRecherche).toList();
   if (q.isEmpty || normaliser(texte).length < lettresRecherche) return [];
   final etat = Etat.instance;
   final res = <(Produit, bool)>[];
@@ -52,7 +54,7 @@ List<Produit> chercherProduits(Iterable<Produit> produits, String texte, {int ma
 /// Camembert · Président. Ceux qui reprennent des mots du nom d'abord, puis la nature, l'usage, la popularité.
 List<(Produit, String)> chercherMarques(Iterable<Produit> produits, String texte, {int max = 6}) {
   final etat = Etat.instance;
-  final q = motsUtiles(normaliser(texte));
+  final q = motsUtiles(normaliser(texte)).map(singulierRecherche).toList();
   if (q.isEmpty || normaliser(texte).length < lettresRecherche) return [];
   final parSecteur = <String, List<String>>{};
   final res = <(Produit, String, int, bool)>[];

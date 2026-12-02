@@ -50,12 +50,23 @@ const motsDeLiaison = {
   'par', 'sur', 'sous', 'dans', 'chez', 'facon', 'y', 'son', 'sa', 'ses', 'leur', 'ce', 'cet', 'cette',
 };
 
-/// Les mots d'une recherche de recettes (01/12/2026, Aristide) : sans accents ni majuscules, sans les mots de
-/// liaison, au singulier (« tomates » trouve « tomate » et « tomates »).
+/// Un mot tapé au singulier, pour la recherche : « tomates » → « tomate », « oeufs » → « oeuf ». Pas les mots
+/// courts (« pois », « noix » restent : « poi » ramènerait le poivre).
+String singulierRecherche(String m) => m.length > 4 && (m.endsWith('s') || m.endsWith('x')) ? m.substring(0, m.length - 1) : m;
+
+/// Les mots d'une recherche (01/12/2026, Aristide ; toutes les recherches le 02/12/2026) : sans accents ni
+/// majuscules, sans les mots de liaison, au singulier (« tomates » trouve « tomate » et « tomates »).
 List<String> motsRecherche(String texte) => [
       for (final m in normaliser(texte).split(' '))
-        if (m.isNotEmpty && !motsDeLiaison.contains(m)) m.length > 3 && (m.endsWith('s') || m.endsWith('x')) ? m.substring(0, m.length - 1) : m,
+        if (m.isNotEmpty && !motsDeLiaison.contains(m)) singulierRecherche(m),
     ];
+
+/// Vrai si chaque mot de [mots] figure dans l'un des [textes] réunis (« et » entre les mots, 02/12/2026) :
+/// « camembert président » trouve le Camembert de la marque Président.
+bool texteContient(Iterable<String> textes, List<String> mots) {
+  final t = textes.map(normaliser).join(' ');
+  return mots.every(t.contains);
+}
 
 /// Vrai si chaque mot de [mots] figure dans le titre (« et » entre les mots). Les ingrédients ne comptent pas
 /// (01/12/2026, Aristide : « poisson en croûte de sel » ne doit pas trouver toutes les recettes avec du sel).
