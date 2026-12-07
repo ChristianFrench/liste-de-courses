@@ -94,6 +94,8 @@ Future<void> main() async {
   }
   // Partage du foyer entre appareils (si cet appareil partage)
   Synchro.instance.demarrer();
+  // Messages du foyer restés en attente (sans réseau) : ils repartent (07/12/2026).
+  MessagesFoyer.instance.reprendre();
   // Catalogue commun : les nouveautés publiées par l'éditeur s'ajoutent au foyer
   CatalogueCommun.instance.verifier();
   // Catalogue des recettes (20/11/2026) : nouvelle version publiée par l'éditeur, puis ses images.

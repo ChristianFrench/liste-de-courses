@@ -49,6 +49,25 @@ void main() {
     expect(x.mail, isFalse);
   });
 
+  test('messages ntfy : sans réseau, le message attend et repart (07/12/2026)', () async {
+    final m = MessagesFoyer.instance;
+    var reseau = false;
+    final envoyes = <String>[];
+    m.client = MockClient((r) async {
+      if (!reseau) throw const SocketException('pas de réseau');
+      if (r.method == 'POST') envoyes.add((jsonDecode(r.body) as Map)['message'] as String);
+      return http.Response('', 200);
+    });
+    expect(await m.envoyer('Il manque le pain'), contains('partira'));
+    expect(m.enAttente, greaterThan(0));
+    reseau = true;
+    m.reprendre();
+    expect(await m.envoyer('Et le beurre'), isNull);
+    expect(m.enAttente, 0);
+    expect(envoyes.first, 'Il manque le pain', reason: 'dans l\'ordre');
+    expect(envoyes.last, 'Et le beurre');
+  });
+
   test('mail direct par EmailJS : destinataires, sujet et texte ; rien sans destinataire ni identifiants', () async {
     final envoyes = <Map<String, dynamic>>[];
     MailDirect.client = MockClient((r) async {

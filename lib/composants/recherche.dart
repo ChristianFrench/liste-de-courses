@@ -9,7 +9,8 @@ import 'micro.dart';
 /// Nombre de lettres à taper avant que la liste des articles s'affiche.
 const lettresRecherche = 3;
 
-/// Résultats montrés d'abord ; « Voir plus » montre les autres (31/10/2026 : affichage moins encombré).
+/// Au-delà de ce nombre d'articles trouvés, les marques ne sont plus proposées (07/12/2026 : tous les articles
+/// trouvés s'affichent, la liste défile).
 const premiersResultats = 8;
 
 /// 10/11/2026 (Aristide) : petits mots sans grand sens, ignorés dans les noms et dans le texte tapé
@@ -42,7 +43,9 @@ List<Produit> chercherProduits(Iterable<Produit> produits, String texte, {int ma
     // 12/11/2026 (Aristide) : par ordre alphabétique (ceux dont le nom commence par le texte d'abord).
     if (a.$2 != b.$2) return a.$2 ? -1 : 1;
     final c = normaliser(a.$1.nom).compareTo(normaliser(b.$1.nom));
-    return c != 0 ? c : (etat.secteurCatalogue(a.$1.id)?.nom ?? '').compareTo(etat.secteurCatalogue(b.$1.id)?.nom ?? '');
+    return c != 0
+        ? c
+        : (etat.secteurCatalogue(a.$1.id)?.nom ?? '').compareTo(etat.secteurCatalogue(b.$1.id)?.nom ?? '');
   });
   return [for (final r in res.take(max)) r.$1];
 }
@@ -104,16 +107,10 @@ List<(Produit, String)> chercherMarques(Iterable<Produit> produits, String texte
   return [for (final r in res.take(max)) (r.$1, r.$2)];
 }
 
-/// Option « Voir plus » de la liste déroulante.
 /// « Créer « x » dans un autre secteur » : le nom existe déjà au catalogue.
 class _AutreSecteur {
   const _AutreSecteur(this.nom);
   final String nom;
-}
-
-class _VoirPlus {
-  const _VoirPlus(this.reste);
-  final int reste;
 }
 
 /// Champ de recherche sous le titre : à partir de trois lettres, une liste déroulante montre les articles
@@ -161,6 +158,7 @@ class _ChampRechercheState extends State<ChampRecherche> {
   void dispose() {
     _texte.dispose();
     _focus.dispose();
+    _defile.dispose();
     super.dispose();
   }
 
@@ -168,9 +166,8 @@ class _ChampRechercheState extends State<ChampRecherche> {
   /// sous un champ vide.
   int _generation = 0;
 
-  /// « Voir plus » touché pour ce texte : tous les résultats.
-  bool _tout = false;
-  String _dernier = '';
+  /// Défilement de la liste des trouvés (sa barre reste visible : il y a d'autres articles plus bas).
+  final _defile = ScrollController();
 
   void _fini() {
     _texte.clear();
@@ -200,8 +197,6 @@ class _ChampRechercheState extends State<ChampRecherche> {
         displayStringForOption: (_) => '',
         optionsBuilder: (v) {
           final t = v.text.trim();
-          if (t != _dernier) _tout = false;
-          _dernier = t;
           if (normaliser(t).length < lettresRecherche) return const [];
           final produits = widget.produits();
           final trouves = chercherProduits(produits, t);
@@ -216,8 +211,9 @@ class _ChampRechercheState extends State<ChampRecherche> {
                 for (final m in etat.declinaisons(p)) (p, m),
             ],
           ];
-          final res = <Object>[...(_tout ? articles : articles.take(premiersResultats))];
-          if (!_tout && articles.length > premiersResultats) res.add(_VoirPlus(articles.length - premiersResultats));
+          // 07/12/2026 (Aristide) : tous les articles trouvés tout de suite, dans la liste qui défile (le
+          // « Voir plus (nn) » ne permettait pas de les consulter).
+          final res = <Object>[...articles];
           // Les marques quand le texte tapé en contient une (et que les articles trouvés laissent la place).
           if (widget.onMarque != null && articles.length < premiersResultats) {
             for (final o in chercherMarques(produits, t, max: premiersResultats - articles.length.clamp(0, 2))) {
@@ -229,13 +225,6 @@ class _ChampRechercheState extends State<ChampRecherche> {
           return res;
         },
         onSelected: (o) {
-          if (o is _VoirPlus) {
-            // Le champ vient d'être vidé par le choix : on remet le texte, avec tous les résultats.
-            _tout = true;
-            _texte.text = _dernier;
-            _texte.selection = TextSelection.collapsed(offset: _dernier.length);
-            return;
-          }
           _fini();
           if (o is (Produit, String)) {
             widget.onMarque?.call(o.$1, o.$2);
@@ -258,7 +247,8 @@ class _ChampRechercheState extends State<ChampRecherche> {
             contentPadding: const EdgeInsets.symmetric(vertical: 4),
             hintText: widget.aide,
             hintMaxLines: 2,
-            hintStyle: Charte.texte(widget.largeur == null && widget.droite == null ? 14 : 17, couleur: Charte.texteSecondaire),
+            hintStyle: Charte.texte(widget.largeur == null && widget.droite == null ? 14 : 17,
+                couleur: Charte.texteSecondaire),
             prefixIcon: Icone(Icons.search, color: Charte.cadre),
             prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 34),
             // Le micro reste en place pendant la dictée (le texte qui arrive ne doit pas le retirer) ; la croix s'y ajoute.
@@ -307,60 +297,67 @@ class _ChampRechercheState extends State<ChampRecherche> {
                 type: MaterialType.transparency,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: 320, maxWidth: MediaQuery.sizeOf(context).width - 20),
-                  child: ListView(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    children: [
-                      for (final (i, o) in options.indexed)
-                        InkWell(
-                          key: ValueKey('option-recherche-$i'),
-                          onTap: () => choisir(o),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              border: Border(bottom: BorderSide(color: Charte.separateurLigne)),
-                            ),
-                            child: o is _VoirPlus
-                                ? Text('Voir plus (${o.reste})', style: Charte.texte(16, gras: true, couleur: Charte.cadre))
-                                : o is (Produit, String)
-                                ? Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text('${o.$1.nom} · ${o.$2}', style: Charte.texte(16)),
-                                      if (widget.detail?.call(o.$1) case final d? when d.isNotEmpty)
-                                        Text(d, style: Charte.texte(13, couleur: Charte.texteSecondaire)),
-                                    ],
-                                  )
-                                : o is Produit
-                                ? Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
+                  child: Scrollbar(
+                    controller: _defile,
+                    thumbVisibility: true,
+                    child: ListView(
+                      controller: _defile,
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      children: [
+                        for (final (i, o) in options.indexed)
+                          InkWell(
+                            key: ValueKey('option-recherche-$i'),
+                            onTap: () => choisir(o),
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                border: Border(bottom: BorderSide(color: Charte.separateurLigne)),
+                              ),
+                              child: o is (Produit, String)
+                                  ? Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text('${o.$1.nom} · ${o.$2}', style: Charte.texte(16)),
+                                        if (widget.detail?.call(o.$1) case final d? when d.isNotEmpty)
+                                          Text(d, style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+                                      ],
+                                    )
+                                  : o is Produit
+                                      ? Row(
                                           children: [
-                                            Text(o.nom, style: Charte.texte(16)),
-                                            if (widget.detail?.call(o) case final d? when d.isNotEmpty)
-                                              Text(d, style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(o.nom, style: Charte.texte(16)),
+                                                  if (widget.detail?.call(o) case final d? when d.isNotEmpty)
+                                                    Text(d, style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : Row(
+                                          children: [
+                                            Icone(Icons.add_circle_outline, color: Charte.cadre),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                  o is _AutreSecteur
+                                                      ? 'Créer « ${o.nom} » dans un autre secteur'
+                                                      : 'Créer « $o »',
+                                                  style: Charte.texte(16, gras: true, couleur: Charte.cadre)),
+                                            ),
                                           ],
                                         ),
-                                      ),
-                                    ],
-                                  )
-                                : Row(
-                                    children: [
-                                      Icone(Icons.add_circle_outline, color: Charte.cadre),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(o is _AutreSecteur ? 'Créer « ${o.nom} » dans un autre secteur' : 'Créer « $o »', style: Charte.texte(16, gras: true, couleur: Charte.cadre)),
-                                      ),
-                                    ],
-                                  ),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -114,6 +114,13 @@ class _EcranCollaborationState extends State<EcranCollaboration> {
                 LigneMenu(titre: 'Synchronisation', sousTitre: 'Échanges entre les appareils du foyer',
                     onTap: () => Nav.aller<void>(context, const EcranPartage())),
               ]),
+            if (m.enAttente > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Text(
+                    m.enAttente == 1 ? '1 envoi en attente de réseau : il partira dès que possible' : '${m.enAttente} envois en attente de réseau : ils partiront dès que possible',
+                    style: Charte.texte(14, couleur: Charte.texteSecondaire)),
+              ),
             if (m.erreur != null)
               Padding(
                 padding: const EdgeInsets.all(16),

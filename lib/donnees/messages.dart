@@ -110,8 +110,93 @@ class MessagesFoyer extends ChangeNotifier {
   /// Lien qui abonne l'appli ntfy d'Android au canal.
   String get lienAppli => 'ntfy://${Uri.parse(serveur).host}/$monCanal';
 
+  /// Envois pas encore partis (07/12/2026, Aristide : « les messages envoyés ne sont pas toujours envoyés ») :
+  /// sans réseau, ou service lent ou saturé, ils attendent sur l'appareil et repartent toutes les 30 secondes,
+  /// à l'ouverture suivante de l'application et à chaque nouvel envoi. Abandonnés après 24 heures.
+  final List<Map<String, dynamic>> _aEnvoyer = [];
+  bool _attenteLue = false;
+  Timer? _relance;
+  Future<bool>? _vidage;
+
+  /// Nombre d'envois en attente (montré dans Collaboration).
+  int get enAttente {
+    _lireAttente();
+    return _aEnvoyer.length;
+  }
+
+  void _lireAttente() {
+    if (_attenteLue) return;
+    _attenteLue = true;
+    try {
+      final base = Etat.instance.stockageFoyer;
+      for (final x in (jsonDecode(base?.reglage('ntfy_a_envoyer') ?? '[]') as List).whereType<Map>()) {
+        _aEnvoyer.add(Map<String, dynamic>.from(x));
+      }
+    } catch (e) {
+      Etat.instance.noter('Messages en attente illisibles : $e');
+    }
+  }
+
+  void _garderAttente() {
+    try {
+      Etat.instance.stockageFoyer?.definirReglage('ntfy_a_envoyer', jsonEncode(_aEnvoyer));
+    } catch (e) {
+      debugPrint('ntfy (attente) : $e');
+    }
+  }
+
+  /// À l'ouverture de l'application : les envois restés en attente repartent.
+  void reprendre() {
+    if (enAttente > 0) _vider();
+  }
+
+  /// Envoie ce qui attend, dans l'ordre ; vrai si tout est parti. Un seul vidage à la fois.
+  Future<bool> _vider() => _vidage ??= _viderUneFois().whenComplete(() => _vidage = null);
+
+  Future<bool> _viderUneFois() async {
+    _lireAttente();
+    final limite = DateTime.now().subtract(const Duration(hours: 24)).millisecondsSinceEpoch;
+    _aEnvoyer.removeWhere((x) => (x['le'] as int? ?? 0) < limite);
+    while (_aEnvoyer.isNotEmpty) {
+      final x = _aEnvoyer.first;
+      try {
+        final r = await client
+            .post(Uri.parse(serveur), headers: {'Content-Type': 'application/json'}, body: jsonEncode(x['corps']))
+            .timeout(const Duration(seconds: 15));
+        // Refus définitif (message mal formé, trop long…) : on ne le renvoie pas. Trop de messages (429) ou
+        // service en panne (5xx) : il attend.
+        if (r.statusCode == 429 || r.statusCode >= 500) throw 'statut ${r.statusCode}';
+        if (r.statusCode >= 300) Etat.instance.noter('Message refusé par ntfy (${r.statusCode})');
+        _aEnvoyer.removeAt(0);
+        _garderAttente();
+      } catch (e) {
+        debugPrint('ntfy : $e');
+        _garderAttente();
+        _relance ??= Timer.periodic(const Duration(seconds: 30), (_) async {
+          if (await _vider()) {
+            _relance?.cancel();
+            _relance = null;
+          }
+        });
+        notifyListeners();
+        return false;
+      }
+    }
+    _relance?.cancel();
+    _relance = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Met un message en attente d'envoi sur le canal [c].
+  void _ajouter(String c, Map<String, dynamic> corps) {
+    _lireAttente();
+    _aEnvoyer.add({'le': DateTime.now().millisecondsSinceEpoch, 'corps': {'topic': c, ...corps}});
+    _garderAttente();
+  }
+
   /// Envoie [texte] au journal du foyer et sur le canal des membres [a] (tous si null), sauf soi-même ;
-  /// renvoie une erreur lisible, ou null.
+  /// renvoie null si tout est parti, sinon un texte lisible (le message reste en attente et repartira).
   Future<String?> envoyer(String texte, {Iterable<String>? a, bool notification = false}) async {
     final t = texte.trim();
     if (t.isEmpty) return 'Message vide';
@@ -120,27 +205,17 @@ class MessagesFoyer extends ChangeNotifier {
     final pour = [for (final id in a ?? [for (final m in etat.membresVisibles) m.id]) if (id != moi) id];
     // Seul (ou personne à prévenir), une notification ne part pas.
     if (notification && pour.isEmpty) return null;
-    try {
-      for (final c in [canal, for (final id in pour.toSet()) canalDe(id)]) {
-        final r = await client
-            .post(Uri.parse(serveur),
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode({
-                  'topic': c,
-                  'title': '${etat.moi.nomAffiche} · ${etat.foyerNom}',
-                  'message': t,
-                  // Le journal du foyer garde l'expéditeur et les destinataires (personne n'écoute ce canal).
-                  'tags': [notification ? 'bell' : 'shopping_cart', if (c == canal) ...['de-$moi', for (final id in pour.toSet()) 'a-$id']],
-                }))
-            .timeout(const Duration(seconds: 15));
-        if (r.statusCode >= 300) return 'Le service ntfy a refusé le message (${r.statusCode})';
-      }
-      await lire();
-      return null;
-    } catch (e) {
-      debugPrint('ntfy : $e');
-      return 'Pas de réseau ou service ntfy injoignable';
+    for (final c in [canal, for (final id in pour.toSet()) canalDe(id)]) {
+      _ajouter(c, {
+        'title': '${etat.moi.nomAffiche} · ${etat.foyerNom}',
+        'message': t,
+        // Le journal du foyer garde l'expéditeur et les destinataires (personne n'écoute ce canal).
+        'tags': [notification ? 'bell' : 'shopping_cart', if (c == canal) ...['de-$moi', for (final id in pour.toSet()) 'a-$id']],
+      });
     }
+    if (!await _vider()) return 'Pas de réseau ou service injoignable : le message partira dès que possible';
+    await lire();
+    return null;
   }
 
   /// Trace d'un mail parti, dans le journal du foyer (sans prévenir personne) : pour l'historique des membres.
@@ -149,21 +224,12 @@ class MessagesFoyer extends ChangeNotifier {
     final moi = etat.moi.id;
     final ad = {for (final x in adresses) x.trim().toLowerCase()};
     final pour = [for (final m in etat.membresVisibles) if (m.email.isNotEmpty && ad.contains(m.email.trim().toLowerCase())) m.id];
-    try {
-      await client
-          .post(Uri.parse(serveur),
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                'topic': canal,
-                'title': '${etat.moi.nomAffiche} · ${etat.foyerNom}',
-                'message': sujet,
-                'tags': ['mail', 'de-$moi', for (final id in pour) 'a-$id'],
-              }))
-          .timeout(const Duration(seconds: 15));
-      await lire();
-    } catch (e) {
-      debugPrint('ntfy (trace du mail) : $e');
-    }
+    _ajouter(canal, {
+      'title': '${etat.moi.nomAffiche} · ${etat.foyerNom}',
+      'message': sujet,
+      'tags': ['mail', 'de-$moi', for (final id in pour) 'a-$id'],
+    });
+    if (await _vider()) await lire();
   }
 
   /// Notification automatique (Etat.avertir) : envoyée sans attendre, une erreur réseau est ignorée.
