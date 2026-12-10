@@ -762,4 +762,22 @@ void main() {
     expect(e.produitsVisibles.contains(ancien), isFalse, reason: 'l\'ancien produit est masqué');
     expect(e.reprendreProduitsDeMarque(), 0, reason: 'une seule fois');
   });
+
+  testWidgets('réception en nombre : fenêtre bloquante au-delà du seuil, levée après 2 s de calme (10/12/2026)', (t) async {
+    {
+      final s = Synchro.instance;
+      s.noterRafale(recus: 3);
+      expect(s.receptionEnNombre, isFalse, reason: 'quelques modifications : rien ne bloque');
+      await t.pump(const Duration(seconds: 3));
+      s.noterRafale(recus: Synchro.seuilRafale);
+      expect(s.receptionEnNombre, isTrue);
+      await t.pump(const Duration(seconds: 1));
+      s.noterRafale(appliques: 5);
+      await t.pump(const Duration(milliseconds: 1500));
+      expect(s.receptionEnNombre, isTrue, reason: 'la rafale continue');
+      await t.pump(const Duration(seconds: 1));
+      expect(s.receptionEnNombre, isFalse);
+      expect(s.rafaleRecue, 0);
+    }
+  });
 }

@@ -943,8 +943,54 @@ class Synchro extends ChangeNotifier {
     _dernierEtatRecu = DateTime.now();
     if (contenu.isEmpty || de == noeud) return;
     final m = CatalogueCommun.deballer(contenu);
+    noterRafale();
     _recus.addAll([for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)]);
     _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
+  }
+
+  // ------------------------------------------------------------ Réception en nombre (10/12/2026)
+
+  /// 10/12/2026 (Aristide) : quand beaucoup de modifications arrivent (retour d'un appareil, historique
+  /// remonté), une fenêtre bloque l'écran le temps de les intégrer : les listes passent sinon par des états
+  /// provisoires qu'il ne faut pas manipuler. À partir de [seuilRafale] objets dans une même rafale ; la
+  /// rafale finit après 2 s sans réception (au plus [dureeMaxRafale], pour ne jamais bloquer l'écran).
+  static const seuilRafale = 20;
+  static const dureeMaxRafale = Duration(seconds: 90);
+  int rafaleRecue = 0, rafaleAppliquee = 0;
+  DateTime? _debutRafale;
+  Timer? _finRafale;
+
+  /// Vrai pendant une réception en nombre : la fenêtre « Synchronisation du foyer » est affichée.
+  bool get receptionEnNombre {
+    final d = _debutRafale;
+    return d != null &&
+        (rafaleRecue >= seuilRafale || rafaleAppliquee >= seuilRafale) &&
+        DateTime.now().difference(d) < dureeMaxRafale;
+  }
+
+  @visibleForTesting
+  void noterRafale({int recus = 0, int appliques = 0}) {
+    final avant = receptionEnNombre;
+    _debutRafale ??= DateTime.now();
+    rafaleRecue += recus;
+    rafaleAppliquee += appliques;
+    _finRafale?.cancel();
+    _finRafale = Timer(const Duration(seconds: 2), _terminerRafale);
+    if (receptionEnNombre != avant) notifyListeners();
+  }
+
+  void _terminerRafale() {
+    final d = _debutRafale;
+    // Des objets attendent encore d'être intégrés : la rafale continue (sauf au-delà de la durée maximale).
+    if ((_recus.isNotEmpty || _receptionDifferee != null) && d != null && DateTime.now().difference(d) < dureeMaxRafale) {
+      _finRafale = Timer(const Duration(milliseconds: 500), _terminerRafale);
+      return;
+    }
+    final etait = receptionEnNombre;
+    _debutRafale = null;
+    rafaleRecue = rafaleAppliquee = 0;
+    _finRafale = null;
+    if (etait) notifyListeners();
   }
 
   // ------------------------------------------------------------ Réception
@@ -1019,6 +1065,7 @@ class Synchro extends ChangeNotifier {
         a.enLigne = true;
         _marquerEchange();
         _dernierEtatRecu = DateTime.now();
+        noterRafale(recus: (m['objets'] as List).length);
         _recus.addAll([for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)]);
         _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
     }
@@ -1048,6 +1095,7 @@ class Synchro extends ChangeNotifier {
       // Un appareil qui n'a pas encore la correction peut renvoyer deux homonymes dans le même secteur.
       _etat.corrigerHomonymes();
       recus += n;
+      if (n > 0) noterRafale(appliques: n);
       if (ouverture case final o? when !o.finie) o.recues += n;
       final ignores = _base?.ignores ?? 0, attente = _base?.nbEnAttente ?? 0;
       final de = {for (final o in lot) appareils[o['n']]?.nom ?? '?'}.join(', ');

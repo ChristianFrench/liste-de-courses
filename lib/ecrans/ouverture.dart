@@ -7,15 +7,18 @@ import 'package:flutter/services.dart';
 import '../composants/icone.dart';
 import '../donnees/modele.dart';
 import '../donnees/ouverture.dart';
+import '../donnees/synchro.dart';
 import '../theme.dart';
 
 /// Fenêtre de progression de l'ouverture (12/11/2026, Aristide) : posée au milieu de l'écran, elle remplace la
 /// barre qui était sur la photo de l'accueil. La page web montre la même avant le démarrage du moteur
 /// (outils/preparer.py, écran « ouverture »).
 class FenetreOuverture extends StatelessWidget {
-  const FenetreOuverture({super.key, required this.texte, required this.valeur});
-  final String texte;
-  final double valeur;
+  const FenetreOuverture({super.key, required this.texte, required this.valeur, this.titre = 'Ouverture d’Emplettes'});
+  final String texte, titre;
+
+  /// Avancement de 0 à 1 ; null : barre qui défile (durée inconnue).
+  final double? valeur;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -28,7 +31,7 @@ class FenetreOuverture extends StatelessWidget {
             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 6))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Ouverture d’Emplettes', style: Charte.texte(17, gras: true)),
+            Text(titre, style: Charte.texte(17, gras: true)),
             const SizedBox(height: 10),
             Text(texte, style: Charte.texte(14)),
             const SizedBox(height: 10),
@@ -202,4 +205,34 @@ class _AttenteImagesState extends State<AttenteImages> {
         Positioned.fill(child: widget.child),
         if (!_pret) const Positioned.fill(child: EcranOuverture()),
       ]);
+}
+
+/// Fenêtre modale pendant une réception en nombre de la synchronisation (10/12/2026, Aristide) : l'écran est
+/// voilé et ne répond plus tant que les modifications reçues s'intègrent.
+class VoileSynchronisation extends StatelessWidget {
+  const VoileSynchronisation({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Synchro.instance;
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) {
+        if (!s.receptionEnNombre) return const SizedBox.shrink();
+        final n = s.rafaleAppliquee > 0 ? s.rafaleAppliquee : s.rafaleRecue;
+        return Positioned.fill(
+          child: AbsorbPointer(
+            child: Material(
+              color: const Color(0x55000000),
+              child: FenetreOuverture(
+                titre: 'Synchronisation du foyer',
+                texte: '$n modification${n > 1 ? 's' : ''} reçue${n > 1 ? 's' : ''}, en cours d’intégration…\nPatientez quelques instants.',
+                valeur: null,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -144,7 +144,10 @@ class ListeDeCoursesApp extends StatelessWidget {
             child: BarreEtatVisible(
               child: demonstration
                   ? Banner(message: 'DÉMO', location: BannerLocation.topEnd, color: const Color(0xFFC62828), child: enfant!)
-                  : enfant!,
+                  // 10/12/2026 : fenêtre bloquante pendant une réception en nombre de la synchronisation.
+                  : outilEditeur
+                      ? enfant!
+                      : Stack(fit: StackFit.expand, children: [enfant!, const VoileSynchronisation()]),
             ),
           ),
         ),

@@ -35,7 +35,7 @@ derniers messages, et ne sait rien lire, car tout est chiffré par foyer.
 | `lib/donnees/modele/entites.dart` | objets du foyer : Magasin, Rayon, Secteur, Produit, Liste, LigneListe, Course… |
 | `lib/donnees/modele/etat_*.dart` | méthodes de `Etat` par domaine (extensions) : chargement, listes, courses, catalogue, corbeille, foyer, catalogue commun, marques |
 | `lib/donnees/stockage.dart` + `schema_v2.dart` | base SQLite (schéma : `documents/schema-v2.sql`) et journal d'échange |
-| `lib/donnees/synchro.dart` | partage MQTT, horloge hybride, présence des appareils |
+| `lib/donnees/synchro.dart` | partage MQTT, horloge hybride, présence des appareils ; réception en nombre (≥ `seuilRafale` objets, fin après 2 s de calme, 90 s au plus) → `receptionEnNombre`, fenêtre bloquante `VoileSynchronisation` (ecrans/ouverture.dart) posée dans le `builder` de main.dart (10/12/2026) |
 | `lib/donnees/chiffrement.dart` | chiffrement AES-GCM par foyer |
 | `lib/donnees/catalogue_commun.dart`, `signature.dart`, `moderation.dart` | catalogue commun à tous les foyers : publication, signature, filtrage des apports |
 | `lib/donnees/reparation.dart` | réparations au démarrage (emplacements perdus, homonymes) |
