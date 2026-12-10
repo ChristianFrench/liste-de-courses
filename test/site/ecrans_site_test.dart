@@ -213,7 +213,10 @@ void main() {
     await _essayer('Historique', () async {
       await _toucher(tester, _onglet('Courses'));
       await _toucher(tester, _onglet('Courses'));
-      await _toucher(tester, find.text('HISTORIQUE'));
+      // Le groupe Historique est en fin d'onglet : on fait défiler jusqu'à lui (10/12/2026).
+      await tester.dragUntilVisible(find.text('Historique'), find.byType(Scrollable).last, const Offset(0, -300), maxIteration: 15);
+      await tester.pumpAndSettle();
+      await _toucher(tester, find.text('Historique').last);
       await _capture('09 Historique');
       await _essayer('Course passée', () async {
         await _toucher(tester, find.textContaining('Intermarché Les Halles').first);
@@ -229,7 +232,7 @@ void main() {
         await _capture(nom);
         if (nom == '12 Catalogue') {
           await _essayer('Produits', () async {
-            await _toucher(tester, find.text('FRUITS ET LÉGUMES').first);
+            await _toucher(tester, find.textContaining(RegExp('fruits et l', caseSensitive: false)).first);
             await _capture('12 Produits');
           });
         }
