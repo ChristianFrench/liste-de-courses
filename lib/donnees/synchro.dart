@@ -1065,7 +1065,10 @@ class Synchro extends ChangeNotifier {
         a.enLigne = true;
         _marquerEchange();
         _dernierEtatRecu = DateTime.now();
-        noterRafale(recus: (m['objets'] as List).length);
+        // Seul un rattrapage (réponse à « bonjour », adressée à cet appareil) compte pour la fenêtre : une
+        // modification faite en direct sur un autre appareil (ex. un article supprimé, qui renumérote les
+        // autres) n'est pas un historique remonté (13/12/2026, fenêtre « 28 modifications » à tort).
+        if (pour == noeud) noterRafale(recus: (m['objets'] as List).length);
         _recus.addAll([for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)]);
         _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
     }
@@ -1095,7 +1098,7 @@ class Synchro extends ChangeNotifier {
       // Un appareil qui n'a pas encore la correction peut renvoyer deux homonymes dans le même secteur.
       _etat.corrigerHomonymes();
       recus += n;
-      if (n > 0) noterRafale(appliques: n);
+      if (n > 0 && _debutRafale != null) noterRafale(appliques: n);
       if (ouverture case final o? when !o.finie) o.recues += n;
       final ignores = _base?.ignores ?? 0, attente = _base?.nbEnAttente ?? 0;
       final de = {for (final o in lot) appareils[o['n']]?.nom ?? '?'}.join(', ');
