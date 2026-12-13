@@ -108,6 +108,15 @@ maxretry = 5
 bantime = 1h
 EOF
 systemctl enable --now fail2ban >/dev/null 2>&1; systemctl restart fail2ban
+# Envoi TCP rapide (BBR + fq, tampons agrandis) : téléchargements ×2,5 mesurés le 13/12/2026 (voir reseau_bbr.sh).
+if modprobe tcp_bbr 2>/dev/null && grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control; then
+  echo tcp_bbr > /etc/modules-load.d/emplettes-bbr.conf
+  printf '%s\n' '# Emplettes : envoi plus rapide sur un seul flux' 'net.core.default_qdisc = fq' \
+    'net.ipv4.tcp_congestion_control = bbr' 'net.core.rmem_max = 16777216' 'net.core.wmem_max = 16777216' \
+    'net.ipv4.tcp_rmem = 4096 131072 16777216' 'net.ipv4.tcp_wmem = 4096 65536 16777216' \
+    'net.ipv4.tcp_slow_start_after_idle = 0' > /etc/sysctl.d/90-emplettes-reseau.conf
+  sysctl --system >/dev/null
+fi
 CLES_ADMIN="$(getent passwd "$ADMIN" | cut -d: -f6)/.ssh/authorized_keys"
 if [ -s "$CLES_ADMIN" ]; then
   cat > /etc/ssh/sshd_config.d/10-emplettes.conf <<'EOF'
