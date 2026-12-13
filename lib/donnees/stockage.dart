@@ -405,6 +405,7 @@ class Stockage {
                 },
               if (g['cochee'] == 1) 'coche': {'par': g['cochee_par'], 'le': g['cochee_le']},
               if (g['note'] != null) 'consigne': g['note'],
+              'ordre': g['ordre'],
             }
         ],
         'parcoursId': l['parcours_id'],
@@ -819,6 +820,7 @@ class Stockage {
         'modifie_le': l['modifieeLe'] ?? l['dateCreation'],
       };
       final lignes = (l['lignes'] as List? ?? const []).cast<Map>();
+      final ordres = ordresStables([for (final g in lignes) (g['ordre'] as num?)?.toInt()]);
       for (var i = 0; i < lignes.length; i++) {
         final g = lignes[i];
         final promo = g['promotion'] as Map?;
@@ -833,7 +835,7 @@ class Stockage {
           'type_promotion_id': promo?['type'],
           'promo_parametres': promo == null ? null : jsonEncode(promo['parametres'] ?? {}),
           'promo_libelle': promo?['libelle'],
-          'ordre': i,
+          'ordre': ordres[i],
           'note': g['consigne'],
           'cochee': coche == null ? 0 : 1,
           'cochee_par': coche?['par'],
@@ -1190,4 +1192,18 @@ class Stockage {
     }
     return etat['foyer'] == null ? null : etat;
   }
+}
+
+/// Rangs des lignes d'une liste, dans l'ordre affiché (13/12/2026) : chaque ligne garde son rang enregistré
+/// tant qu'il reste croissant ; seules les lignes ajoutées ou déplacées en reçoivent un nouveau. Une suppression
+/// ne modifie ainsi aucune autre ligne, et rien d'inutile ne part à la synchronisation.
+List<int> ordresStables(List<int?> anciens) {
+  final res = <int>[];
+  var prec = -1;
+  for (final o in anciens) {
+    final r = (o != null && o > prec) ? o : prec + 1;
+    res.add(r);
+    prec = r;
+  }
+  return res;
 }

@@ -31,7 +31,9 @@ void main() {
     if (v is Map) {
       return {
         for (final e in v.entries)
-          if (e.value != null && !(e.key as String).startsWith('_')) e.key: net(e.value)
+          // Le rang d'une ligne de liste est attribué à l'écriture (ordresStables) : la place dans la liste suffit.
+          if (e.value != null && !(e.key as String).startsWith('_') && !(e.key == 'ordre' && v.containsKey('quantite')))
+            e.key: net(e.value)
       };
     }
     if (v is List) return [for (final x in v) net(x)];
@@ -298,5 +300,28 @@ void main() {
     e.lire(k);
     expect(e.unifierStructure(), isFalse);
     relue.fermer();
+  });
+
+  test('Supprimer une ligne de liste ne change pas le rang des autres (13/12/2026)', () {
+    final s = Stockage.ouvrir('${dossier.path}/essai.db');
+    s.ecrire(parLeModele(demo()));
+    final lu = s.lire();
+    final lignes = (lu['listes'] as List).first['lignes'] as List;
+    expect(lignes.length, greaterThan(3));
+    final rangs = [for (final g in lignes) g['ordre']];
+    lignes.removeAt(1);
+    rangs.removeAt(1);
+    s.ecrire(lu);
+    final relu = ((s.lire()['listes'] as List).first['lignes'] as List);
+    expect([for (final g in relu) g['ordre']], rangs);
+    s.fermer();
+  });
+
+  test('Rangs stables : une suppression ne renumérote pas les lignes suivantes (13/12/2026)', () {
+    expect(ordresStables([0, 1, 2, 3]), [0, 1, 2, 3]);
+    expect(ordresStables([0, 2, 3]), [0, 2, 3], reason: 'ligne 1 supprimée : les autres gardent leur rang');
+    expect(ordresStables([0, 2, 3, null]), [0, 2, 3, 4], reason: 'ajout en fin : seule la nouvelle ligne');
+    expect(ordresStables([3, 0, 2]), [3, 4, 5], reason: 'déplacement : les lignes devenues mal rangées changent');
+    expect(ordresStables([null, null]), [0, 1]);
   });
 }

@@ -383,7 +383,7 @@ extension EtatChargement on Etat {
           for (final p in parcours)
             {'id': p.id, 'magasinId': p.magasinId, 'membreId': p.membreId, 'nom': p.nom, 'parDefaut': p.parDefaut, 'etapes': p.etapes}
         ],
-        'listes': [for (final l in listes) l.toJson()],
+        'listes': [for (final l in listes) _avecRangs(l).toJson()],
         'historique': [
           for (final h in historique)
             {'id': h.id, 'magasinId': h.magasinId, 'dateCourses': _iso(h.dateCourses)!.substring(0, 10), 'membreId': h.membreId, 'nbArticles': h.nbArticles, if (h.nom != null) 'nom': h.nom}
@@ -396,4 +396,14 @@ extension EtatChargement on Etat {
         'corbeille': [for (final c in corbeille) c.toJson()],
         'rectificatives': [for (final r in rectificatives.values) r.toJson()],
       };
+}
+
+/// Donne à chaque ligne son rang enregistré (13/12/2026) : une ligne gardée garde son rang, seules les lignes
+/// ajoutées ou déplacées en reçoivent un ; une suppression ne renvoie donc pas les lignes suivantes.
+Liste _avecRangs(Liste l) {
+  final rangs = ordresStables([for (final g in l.lignes) g.ordre]);
+  for (var i = 0; i < rangs.length; i++) {
+    l.lignes[i].ordre = rangs[i];
+  }
+  return l;
 }

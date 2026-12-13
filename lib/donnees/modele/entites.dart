@@ -254,8 +254,12 @@ class PromotionLigne {
 
 class LigneListe {
   LigneListe(
-      {required this.produitId, this.marqueId, this.packagingId, this.quantite = 1, this.promotion, this.cochePar, this.cocheLe, this.consigne});
+      {required this.produitId, this.marqueId, this.packagingId, this.quantite = 1, this.promotion, this.cochePar, this.cocheLe, this.consigne, this.ordre});
   final String produitId;
+
+  /// Rang enregistré de la ligne (13/12/2026) : gardé tant que la ligne ne bouge pas, pour qu'une suppression
+  /// ou un ajout ne renumérote pas (et ne renvoie pas à la synchronisation) toutes les lignes suivantes.
+  int? ordre;
   String? marqueId;
   String? packagingId;
   int quantite;
@@ -275,6 +279,7 @@ class LigneListe {
         if (promotion != null) 'promotion': promotion!.toJson(),
         if (cocheLe != null) 'coche': {'par': cochePar, 'le': _iso(cocheLe)},
         if (consigne != null && consigne!.isNotEmpty) 'consigne': consigne,
+        if (ordre != null) 'ordre': ordre,
       };
 
   static LigneListe depuis(Map<String, dynamic> g) {
@@ -288,6 +293,7 @@ class LigneListe {
       cochePar: c?['par'] as String?,
       cocheLe: _date(c?['le']),
       consigne: _texte(g['consigne']),
+      ordre: (g['ordre'] as num?)?.toInt(),
     );
   }
 }
