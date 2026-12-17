@@ -219,6 +219,8 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
                         boutonEnTete(Icons.sticky_note_2_outlined, 'Commentaire', () => _commentaire(context, commentaire)),
                     ]),
             ),
+            // 17/12/2026 (Aristide) : la liste des recettes choisies en début de liste, fixe au-dessus des articles.
+            haut: [zoneRecettes(context, _recettes(context, l))],
             corps: etapes.isEmpty
                 ? Center(child: Text('La liste est vide.', style: Charte.texte(16)))
                 : avecLoupe(
@@ -227,13 +229,11 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
                     padding: const EdgeInsets.only(bottom: 16),
                     children: aplat
                         ? [
-                            ..._recettes(context, l),
                             ...ajouts,
                             for (final g in l.lignes)
                               if (!aPart.contains(g.produitId) && vue(g)) _ligne(etat, l, g, ajout: fondus.contains(g.produitId)),
                           ]
                         : [
-                            ..._recettes(context, l),
                             ...ajouts,
                             for (final x in etapes)
                               if (x.lignes.any((g) => !aPart.contains(g.produitId) && vue(g)))

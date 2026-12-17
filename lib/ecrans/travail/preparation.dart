@@ -13,6 +13,10 @@ class EcranConstruction extends StatefulWidget {
   /// les versions le 17/11/2026 (Aristide). Coupé par certains essais.
   static bool recettes = true;
 
+  /// 17/12/2026 (Aristide) : bouton du bandeau, à côté de « Recette » et de la loupe : les articles par ordre
+  /// alphabétique, sans bandeaux de secteur ; un second appui revient au rangement par rayon. Gardé pour la séance.
+  static bool alphabetique = false;
+
   @override
   State<EcranConstruction> createState() => _EcranConstructionState();
 }
@@ -77,9 +81,10 @@ class _EcranConstructionState extends State<EcranConstruction> {
                         onTap: () => _recette(l),
                       ),
                     ),
+                    _boutonAlphabetique(),
                     boutonLoupe(() => setState(() {})),
                   ])
-                : boutonLoupe(() => setState(() {})),
+                : Row(mainAxisSize: MainAxisSize.min, children: [_boutonAlphabetique(), boutonLoupe(() => setState(() {}))]),
             actions: [
               ActionLigne(Icons.event_outlined, 'Changer le magasin ou la date', () => changerMagasinEtDate(context, l)),
               ActionLigne(Icons.mail_outline, 'Envoyer par mail', () async {
@@ -109,10 +114,12 @@ class _EcranConstructionState extends State<EcranConstruction> {
               },
             ),
             Container(height: 1, color: Charte.separateurZone),
+            // 17/12/2026 (Aristide) : les recettes choisies restent en haut, hors de la liste qui défile, même après
+            // le choix de leurs ingrédients (l'écran descend alors sur le premier ingrédient ajouté).
+            zoneRecettes(context, _recettesChoisies(l)),
           ],
           corps: l.lignes.isEmpty
               ? ListView(children: [
-                  ..._recettesChoisies(l),
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text('Tapez le début du nom d\'un article dans le champ ci-dessus et touchez-le : il s\'ajoute à la liste.',
@@ -124,11 +131,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
                   ListView(
                   controller: _defilement,
                   padding: const EdgeInsets.only(bottom: 16),
-                  children: simple
-                      ? [..._recettesChoisies(l), for (final g in l.lignes) _ligne(l, g)]
+                  children: simple || EcranConstruction.alphabetique
+                      ? [for (final g in EcranConstruction.alphabetique ? _parNom(l.lignes) : l.lignes) _ligne(l, g)]
                       : [
-                          // 21/11/2026 (Aristide) : en tête de liste, les recettes choisies (note préparée).
-                          ..._recettesChoisies(l),
                           // 12/11/2026 (Aristide) : en préparation, les secteurs dans l'ordre du catalogue (univers,
                           // rayons, secteurs), pas dans celui du parcours, qui ne sert qu'aux courses.
                           for (final x in etat.etapes(l, null, ordreBase: secteursOrdreCatalogue(etat)))
@@ -158,6 +163,22 @@ class _EcranConstructionState extends State<EcranConstruction> {
       },
     );
   }
+
+  /// Les lignes par ordre alphabétique du nom de l'article (17/12/2026).
+  List<LigneListe> _parNom(List<LigneListe> lignes) {
+    String nom(LigneListe g) => normaliser(etat.produit(g.produitId)?.nom ?? '');
+    return [...lignes]..sort((a, b) => nom(a).compareTo(nom(b)));
+  }
+
+  Widget _boutonAlphabetique() => KeyedSubtree(
+        key: const ValueKey('bouton-alphabetique'),
+        child: BoutonBasculeIcone(
+          actif: EcranConstruction.alphabetique,
+          icone: Icons.sort_by_alpha,
+          libelle: EcranConstruction.alphabetique ? 'Ranger par rayon' : 'Ranger par ordre alphabétique',
+          onTap: () => setState(() => EcranConstruction.alphabetique = !EcranConstruction.alphabetique),
+        ),
+      );
 
   /// « Recettes choisies » (21/11/2026, Aristide) : en tête de la liste, sous la forme des secteurs, une ligne
   /// par recette de la note préparée du foyer : à traiter (toucher : ses ingrédients notés, pré-cochés), traitée

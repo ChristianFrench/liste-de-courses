@@ -92,6 +92,47 @@ List<Widget> sectionSecteur(String? picto, double gauche, List<Widget> enfants) 
     picto == null ? enfants : [SectionDebordante(picto: picto, gauche: gauche, enfants: enfants)];
 
 /// Bouton de l'en-tête des courses qui reste allumé quand il est actif (filtre, loupe) ; [texte] : le palier en cours.
+/// Zone fixe en haut d'un écran de liste (recettes choisies, 17/12/2026) : au plus un tiers de la hauteur, avec
+/// défilement propre au-delà ; rien quand il n'y a pas de recette.
+Widget zoneRecettes(BuildContext context, List<Widget> w) => w.isEmpty
+    ? const SizedBox.shrink()
+    : ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 3),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: w),
+        ),
+      );
+
+/// Bouton bascule du bandeau avec une icône (tri alphabétique, 17/12/2026) : un rond clair quand il est actif.
+class BoutonBasculeIcone extends StatelessWidget {
+  const BoutonBasculeIcone({super.key, required this.actif, required this.icone, required this.libelle, required this.onTap});
+  final bool actif;
+  final IconData icone;
+  final String libelle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: libelle,
+        child: Semantics(
+          button: true,
+          selected: actif,
+          label: libelle,
+          child: InkResponse(
+            onTap: onTap,
+            radius: 24,
+            child: Container(
+              width: 40,
+              height: 40,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: actif ? const BoxDecoration(color: Color(0x55FFFFFF), shape: BoxShape.circle) : null,
+              child: Icone(icone, size: 26, color: Charte.blanc, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4)]),
+            ),
+          ),
+        ),
+      );
+}
+
 class _BoutonBascule extends StatelessWidget {
   const _BoutonBascule(
       {required this.actif,
