@@ -1,6 +1,6 @@
 """Fiche d'évolution et cahier de tests d'une version (ODT écrits à la main, styles repris du document précédent).
 Usage : python3 outils/documents/odt_version.py
-Écrit documents/Fiche d'evolution 1.0.1.odt et documents/Cahier de tests.odt (le précédent reste dans l'historique ;
+Écrit documents/Fiche d'evolution 1.0.2.odt (et 1.0.1) et documents/Cahier de tests.odt (le précédent reste dans l'historique ;
 la fiche 1.0 se réécrit avec l'argument « 1.0 »).
 """
 import io, os, sys, zipfile
@@ -144,6 +144,33 @@ corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en s
 corps += h('3. Écarts et points ouverts') + puces(OUVERTS_101)
 ecrire('Fiche d\'evolution 1.0.odt', 'Fiche d\'evolution 1.0.1.odt', corps, t, 'Fiche d\'évolution 1.0.1')
 
+# ------------------------------------------------------------------ Fiche d'évolution 1.0.2
+DATE = '17 décembre 2026'
+CONTENU_102 = [
+    ('Serveur en France :', 'le serveur Emplettes (emplettes.eu) a quitté le Canada pour un serveur OVH à Gravelines ; temps de réponse 25 ms au lieu de 110 ms ; réglage réseau BBR : téléchargement des applications à la vitesse de la ligne (3,3 → 8,3 Mo/s mesurés).'),
+    ('Synchronisation :', 'la fenêtre « Synchronisation du foyer » ne s\'ouvre plus pour une modification faite en direct sur un autre appareil (suppression d\'un article pendant un usage simultané) : elle ne compte que le rattrapage (réponse à l\'arrivée, état gardé par le serveur).'),
+    ('Messages de synchronisation :', 'chaque ligne de liste garde son rang ; supprimer ou ajouter un article n\'envoie plus toutes les lignes suivantes, seulement celle qui change.'),
+    ('Préparation :', 'bouton « A→Z » entre le livre de recettes et la loupe : les articles par ordre alphabétique, sans bandeaux de rayon ; un second appui revient au rangement par rayon.'),
+    ('Recettes choisies :', 'fixées en haut de la préparation, sous la recherche, même après le choix de leurs ingrédients ; en courses, en début de liste au-dessus des articles (au plus un tiers de l\'écran, bandeau repliable).'),
+]
+OUVERTS_102 = [
+    'Ancien serveur du Canada : à résilier par le maître d\'ouvrage.',
+    'Mascotte « Emplettes » (52 attitudes animées) et vidéo « La pire journée de courses » : prêtes, hors application, pas encore publiées sur le site.',
+    'Démarrage de la version web, menus à thème, internationalisation, notifications automatiques : toujours reportés.',
+]
+t = Tables()
+corps = p('Fiche d\'évolution — version 1.0.2', 'Titre') + p(f'Emplettes — la liste de courses du foyer, de la recette au chariot — {DATE}', 'SousTitre')
+corps += t.table([4, 13], ['Rubrique', 'Contenu'], [
+    ['Version', '1.0.2'],
+    ['Date', DATE],
+    ['Origine', 'Retours et demandes du maître d\'ouvrage du 11 au 17 décembre 2026, puis « Faites évoluer en 1.0.2 toutes les versions »'],
+    ['Plateformes', 'Android (APK et APK de démonstration), Windows (installateur), web (navigateur, iPhone, iPad, PC), console Windows du catalogue.'],
+    ['Version précédente', '1.0.1 — 10 décembre 2026'],
+])
+corps += p('') + h('1. Contenu livré') + puces(CONTENU_102)
+corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
+corps += h('3. Écarts et points ouverts') + puces(OUVERTS_102)
+ecrire('Fiche d\'evolution 1.0.1.odt', 'Fiche d\'evolution 1.0.2.odt', corps, t, 'Fiche d\'évolution 1.0.2')
 # ------------------------------------------------------------------ Cahier de tests 1.0
 ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Premier lancement sur un appareil neuf : choisir « Seul ».', 'Catalogue commun, enseignes et listes d\'exemple ; Accueil avec « Comment ça marche ».', 'Oui'),
@@ -154,6 +181,8 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Ouvrir une recette, changer le nombre de personnes, passer à l\'onglet Recette.', 'Les quantités suivent ; les étapes sont numérotées.', 'Oui'),
     ('Sur la fiche : cocher des ingrédients, « Noter les ingrédients ».', 'Message « notée » ; la recette apparaît dans les Recettes choisies de l\'accueil et de la préparation.', 'Oui'),
     ('En préparation, toucher la recette choisie, puis « Ajouter à la liste ».', 'Les ingrédients vont dans leurs secteurs avec « pour : la recette » ; ceux à choisir ou à placer restent sous la recette.', 'Partiel'),
+    ('Préparation : toucher « A→Z », puis le toucher de nouveau.', 'Articles par ordre alphabétique sans bandeaux, puis de nouveau rangés par rayon.', '—'),
+    ('Choisir une recette, ajouter ses ingrédients en préparation, puis faire les courses.', 'Les recettes choisies restent en haut de la préparation, puis en début de liste pendant les courses.', 'Oui'),
     ('Préparer › Nouvelle liste ; taper trois lettres, ajouter un article.', 'L\'article se range sous son secteur, dans l\'ordre du parcours ; volet Promo à la validation.', 'Oui'),
     ('Taper « tomates », puis trois lettres qui trouvent beaucoup d\'articles.', 'Tomate trouvée ; tous les articles trouvés dans la liste qui défile, sans « Voir plus ».', 'Oui'),
     ('Toucher une ligne : marque, promotion, mesure, lot, consigne.', 'Les choix s\'affichent sur la ligne.', 'Oui'),
@@ -168,6 +197,7 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Descendre puis remonter une longue liste.', 'La barre des onglets s\'efface puis revient.', 'Oui'),
     ('Gérer › Foyer › Messages : envoyer un message.', 'Notification sur l\'autre appareil Android, même application fermée.', '—'),
     ('Couper le réseau, envoyer un message au foyer, rétablir le réseau.', '« Envoi en attente » dans Collaboration ; le message part dans les 30 s.', 'Oui'),
+    ('Deux appareils sur la même liste : supprimer des articles sur l\'un.', 'L\'autre suit aussitôt, sans fenêtre « Synchronisation du foyer ».', '—'),
     ('Laisser un appareil hors ligne pendant de nombreuses modifications, puis le reconnecter.', 'Fenêtre « Synchronisation du foyer » ; l\'écran ne répond pas ; elle disparaît une fois tout intégré.', 'Partiel'),
     ('Console : publier une nouvelle version du catalogue.', 'Les appareils affichent la fenêtre des nouveautés (totaux) au lancement.', 'Partiel'),
     ('Gérer › Catalogue des produits et des marques : ajouter un produit, une marque.', 'Trouvés dans la recherche, marqués comme ajoutés par le foyer.', 'Oui'),
@@ -178,11 +208,11 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Site emplettes.eu : Accueil (chiffres, vidéo), Découvrir sur téléphone, Essayer.', 'Chiffres à jour ; écran lisible avec son explication ; la démonstration s\'ouvre.', '—'),
 ]
 t = Tables()
-corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.1 — {DATE}', 'SousTitre')
+corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.2 — {DATE}', 'SousTitre')
 corps += h('1. Mode d\'emploi')
-corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans « Fiche d\'evolution 1.0 » et « Fiche d\'evolution 1.0.1 ».'))
+corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1 et 1.0.2.'))
 corps += p(escape('Colonne « Auto » : « Oui » = rejoué par GitHub à chaque compilation ; « Partiel » = en partie ; « — » = manuel. Colonnes Windows, Android et Web : « OK » ou « KO ». Les essais de foyer demandent deux appareils.'))
 corps += h('2. Essais') + t.table([1.0, 5.4, 5.0, 1.2, 1.5, 1.5, 1.4], ['N°', 'Procédure', 'Résultat attendu', 'Auto', 'Windows', 'Android', 'Web'],
                                   [[f'T{i}', a, b, c, '', '', ''] for i, (a, b, c) in enumerate(ESSAIS, 1)])
 corps += h('3. Observations') + t.table([1.4, 2.4, 8.6, 4.6], ['N°', 'Plateforme', 'Constat', 'Suite donnée'], [['', '', '', ''] for _ in range(8)])
-ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.1')
+ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.2')
