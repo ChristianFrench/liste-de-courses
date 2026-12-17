@@ -183,7 +183,10 @@ class _BoutonBascule extends StatelessWidget {
 /// 03/11/2026 (Aristide) : loupe des listes (préparation et courses) : deux agrandissements, puis la taille normale.
 class Loupe {
   static const paliers = [1.0, 1.3, 1.6];
-  static int palier = 0;
+  /// 17/12/2026 (Aristide) : le palier est un réglage gardé (Apparence), changé aussi par le bouton.
+  static int get palier => Etat.instance.zoomListes;
+  static set palier(int p) => Etat.instance.choisirZoomListes(p);
+  static String nom(int p) => p == 0 ? 'Normal (100 %)' : '${(paliers[p] * 100).round()} %';
   static double get echelle => paliers[palier];
 }
 

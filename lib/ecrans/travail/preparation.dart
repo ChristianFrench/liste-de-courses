@@ -14,8 +14,10 @@ class EcranConstruction extends StatefulWidget {
   static bool recettes = true;
 
   /// 17/12/2026 (Aristide) : bouton du bandeau, à côté de « Recette » et de la loupe : les articles par ordre
-  /// alphabétique, sans bandeaux de secteur ; un second appui revient au rangement par rayon. Gardé pour la séance.
-  static bool alphabetique = false;
+  /// alphabétique, sans bandeaux de secteur ; un second appui revient au rangement par rayon. Réglage gardé,
+  /// aussi dans Gérer › Paramètres › Apparence.
+  static bool get alphabetique => Etat.instance.triPreparation == 'alpha';
+  static set alphabetique(bool a) => Etat.instance.choisirTriPreparation(a ? 'alpha' : 'rayon');
 
   @override
   State<EcranConstruction> createState() => _EcranConstructionState();

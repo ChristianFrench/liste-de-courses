@@ -252,6 +252,13 @@ class Etat extends ChangeNotifier {
   /// Débordement des images de secteur dans les listes : 'normal', 'reduit' ou 'aucun' (07/11/2026) ; propre à l'appareil.
   String debordIcones = 'normal';
 
+  /// Niveau de zoom des listes (préparation et courses) : palier de la loupe, 0 = normal (17/12/2026, Aristide :
+  /// réglé dans Apparence et gardé) ; propre à l'appareil.
+  int zoomListes = 0;
+
+  /// Tri de la liste en préparation : 'rayon' ou 'alpha' (17/12/2026) ; propre à l'appareil.
+  String triPreparation = 'rayon';
+
   /// Photo de fond des bandeaux (09/11/2026, Aristide) : 'auto' (selon la saison du jour), 'printemps', 'ete',
   /// 'automne' ou 'hiver'.
   String saisonFond = 'auto';
@@ -563,6 +570,8 @@ class Etat extends ChangeNotifier {
     apparence = options?['apparence'] as String?;
     iconesListes = options?['iconesListes'] as bool? ?? true;
     debordIcones = options?['debordIcones'] as String? ?? 'normal';
+    zoomListes = (options?['zoomListes'] as num? ?? 0).toInt().clamp(0, 2);
+    triPreparation = options?['triPreparation'] == 'alpha' ? 'alpha' : 'rayon';
     saisonFond = options?['saisonFond'] as String? ?? 'auto';
     fondChange.value = saisonFond;
     taillePictoListes = tailleDebord(debordIcones);

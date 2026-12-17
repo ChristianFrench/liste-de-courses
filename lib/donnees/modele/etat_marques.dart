@@ -318,6 +318,16 @@ extension EtatMarques on Etat {
     modifie();
   }
 
+  void choisirZoomListes(int palier) {
+    zoomListes = palier.clamp(0, 2);
+    modifie();
+  }
+
+  void choisirTriPreparation(String t) {
+    triPreparation = t == 'alpha' ? 'alpha' : 'rayon';
+    modifie();
+  }
+
   void choisirDebordIcones(String d) {
     debordIcones = d;
     taillePictoListes = Etat.tailleDebord(d);

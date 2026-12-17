@@ -6,6 +6,7 @@ import '../composants/pictogramme.dart' show cleSecteur;
 import '../donnees/modele.dart';
 import '../navigation.dart';
 import 'sauvegardes.dart';
+import 'travail.dart' show Loupe;
 import '../theme.dart';
 import '../donnees/synchro.dart';
 
@@ -207,16 +208,49 @@ class EcranApparence extends _EcranVivant {
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
+              // 17/12/2026 (Aristide) : le zoom des listes et le tri de la préparation, gardés ; les boutons de la
+              // préparation et des courses (loupe, A→Z) changent les mêmes réglages.
+              ChoixDeroulant<int>(
+                key: const ValueKey('zoom-listes'),
+                libelle: 'Zoom des listes',
+                valeur: etat.zoomListes,
+                choix: {for (var i = 0; i < Loupe.paliers.length; i++) i: Loupe.nom(i)},
+                onChange: etat.choisirZoomListes,
+              ),
+              const SizedBox(height: 14),
+              ChoixDeroulant<String>(
+                key: const ValueKey('tri-preparation'),
+                libelle: 'Tri de la liste en préparation',
+                valeur: etat.triPreparation,
+                choix: const {'rayon': 'Par rayon', 'alpha': 'Par ordre alphabétique'},
+                onChange: etat.choisirTriPreparation,
+              ),
             ]),
           ),
         ]),
+      ]),
+      // 17/12/2026 (Aristide) : l'aperçu reste visible en bas de l'écran, quel que soit le nombre de réglages ; il
+      // suit aussi le zoom et le tri choisis (au plus 40 % de la hauteur, avec son propre défilement).
+      bas: [
         GroupeRetractable(cle: 'apparence/apercu', titre: 'Aperçu', icone: Icons.visibility_outlined, enfants: [
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _ExempleListe(icones: etat.iconesListes, taille: Etat.tailleDebord(etat.debordIcones), cadres: cadres, palette: Charte.palette.nom),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 8),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Loupe.paliers[etat.zoomListes])),
+                child: _ExempleListe(
+                    icones: etat.iconesListes,
+                    taille: Etat.tailleDebord(etat.debordIcones),
+                    cadres: cadres,
+                    palette: Charte.palette.nom,
+                    alpha: etat.triPreparation == 'alpha'),
+              ),
+            ),
           ),
         ]),
-      ]),
+      ],
     );
   }
 }
@@ -227,7 +261,8 @@ class EcranApparence extends _EcranVivant {
 class _ExempleListe extends StatelessWidget {
   // Les choix sont passés en paramètres : l'aperçu se redessine dès que l'un change (la case des icônes
   // ne le rafraîchissait pas, 03/11/2026).
-  const _ExempleListe({required this.icones, required this.taille, required this.cadres, required this.palette});
+  const _ExempleListe({required this.icones, required this.taille, required this.cadres, required this.palette, this.alpha = false});
+  final bool alpha;
   final bool icones;
   final double taille;
   final (int, int, int) cadres;
@@ -269,6 +304,15 @@ class _ExempleListe extends StatelessWidget {
       return picto == null ? enfants : [SectionDebordante(picto: picto, gauche: 4, taille: taille, enfants: enfants)];
     }
 
+    if (alpha) {
+      // Tri alphabétique : les articles à la suite, sans bandeaux de secteur, comme en préparation.
+      return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ligne('Bananes', 2, [code('PX1,99€', promo)]),
+        ligne('Lait demi-écrémé', 2, [code('1l', mesure), code('×6', lot)]),
+        ligne('Pommes Golden', 1, [code('kg', mesure)]),
+        ligne('Yaourts nature', 1, [code('LOT3+1', promo), code('×12', lot)]),
+      ]);
+    }
     return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Rayons et secteurs du catalogue commun (V2 et suivantes), avec leurs icônes maison.
       ...section('Fruits et légumes', 'Fruits', [
