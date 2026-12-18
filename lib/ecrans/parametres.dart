@@ -316,13 +316,6 @@ class _ExempleListe extends StatelessWidget {
       ]);
     }
     return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ligne('Bananes', 2, [code('PX1,99€', promo)]),
-        ligne('Lait demi-écrémé', 2, [code('1l', mesure), code('×6', lot)]),
-        ligne('Pommes Golden', 1, [code('kg', mesure)]),
-        ligne('Yaourts nature', 1, [code('LOT3+1', promo), code('×12', lot)]),
-      ]);
-    }
-    return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Rayons et secteurs du catalogue commun (V2 et suivantes), avec leurs icônes maison.
       ...section('Fruits et légumes', 'Fruits', [
         ligne('Pommes Golden', 1, [code('kg', mesure)]),
