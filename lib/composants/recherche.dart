@@ -204,11 +204,22 @@ class _ChampRechercheState extends State<ChampRecherche> {
           // 08/11/2026 (Aristide) : « yaou » propose chaque produit générique, puis ses déclinaisons de marque
           // (« Yaourt nature · Yaos »), qui s'ajoutent à la liste d'un seul geste.
           final etat = Etat.instance;
+          // 18/12/2026 (Aristide) : un même article (même nom, même secteur, même marque) n'est proposé qu'une
+          // fois, même si le catalogue en a deux exemplaires (commun et foyer) ; on garde le plus utilisé.
+          final uniques = <String, Produit>{};
+          String cle(Produit p) => '${normaliser(p.nom)}|${etat.secteurCatalogue(p.id)?.id ?? ''}';
+          for (final p in trouves) {
+            final d = uniques[cle(p)];
+            if (d == null || p.nbUtilisations > d.nbUtilisations) uniques[cle(p)] = p;
+          }
+          final vus = <String>{};
           final articles = <Object>[
-            for (final p in trouves) ...[
+            for (final p in trouves)
+              if (identical(uniques[cle(p)], p) && vus.add(cle(p))) ...[
               p,
               if (widget.onMarque != null)
-                for (final m in etat.declinaisons(p)) (p, m),
+                for (final m in etat.declinaisons(p))
+                  if (vus.add('${cle(p)}|${normaliser(m)}')) (p, m),
             ],
           ];
           // 07/12/2026 (Aristide) : tous les articles trouvés tout de suite, dans la liste qui défile (le
@@ -217,7 +228,7 @@ class _ChampRechercheState extends State<ChampRecherche> {
           // Les marques quand le texte tapé en contient une (et que les articles trouvés laissent la place).
           if (widget.onMarque != null && articles.length < premiersResultats) {
             for (final o in chercherMarques(produits, t, max: premiersResultats - articles.length.clamp(0, 2))) {
-              if (!res.contains(o)) res.add(o);
+              if (vus.add('${cle(o.$1)}|${normaliser(o.$2)}')) res.add(o);
             }
           }
           // 02/11/2026 (Aristide) : un nom déjà au catalogue peut se créer dans un autre secteur (frais / libre-service).

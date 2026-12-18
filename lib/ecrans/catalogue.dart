@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../composants/composants.dart';
 import '../composants/pictogramme.dart' show Pictogramme, cleUnivers, cleRayon, cleSecteur, cleChoixRayon, cleChoixSecteur;
 import '../composants/signe_perso.dart';
-import '../donnees/import_texte.dart' show motsRecherche, texteContient;
+import '../donnees/import_texte.dart' show motsRecherche, normaliser, texteContient;
 import '../donnees/sauvegarde.dart';
 import '../donnees/modele.dart';
 import '../donnees/univers.dart';
@@ -1358,6 +1358,13 @@ List<String> secteursOrdreCatalogue(Etat etat) {
         if (universDuRayon(r.nom, etat.universRayons) == u)
           for (final s in etat.secteursVisibles(r.id)) s.id,
   ];
+}
+
+/// 18/12/2026 (Aristide) : le tri « alphabétique » de la préparation se fait sur les noms des rayons ; dans un
+/// rayon, ses secteurs dans l'ordre du catalogue. La présentation (bandeaux de secteur) ne change pas.
+List<String> secteursOrdreRayonsAlphabetique(Etat etat) {
+  final rayons = [...etat.rayonsVisibles]..sort((a, b) => normaliser(a.nom).compareTo(normaliser(b.nom)));
+  return [for (final r in rayons) for (final s in etat.secteursVisibles(r.id)) s.id];
 }
 
 List<Rayon> _rayonsRanges(Etat etat) {

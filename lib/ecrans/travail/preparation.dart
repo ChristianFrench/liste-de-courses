@@ -13,8 +13,8 @@ class EcranConstruction extends StatefulWidget {
   /// les versions le 17/11/2026 (Aristide). Coupé par certains essais.
   static bool recettes = true;
 
-  /// 17/12/2026 (Aristide) : bouton du bandeau, à côté de « Recette » et de la loupe : les articles par ordre
-  /// alphabétique, sans bandeaux de secteur ; un second appui revient au rangement par rayon. Réglage gardé,
+  /// 17/12/2026 (Aristide) : bouton du bandeau, à côté de « Recette » et de la loupe ; 18/12 : les rayons par
+  /// ordre alphabétique de leur nom (mêmes bandeaux de secteur) ; un second appui revient à l'ordre du catalogue. Réglage gardé,
   /// aussi dans Gérer › Paramètres › Apparence.
   static bool get alphabetique => Etat.instance.triPreparation == 'alpha';
   static set alphabetique(bool a) => Etat.instance.choisirTriPreparation(a ? 'alpha' : 'rayon');
@@ -133,12 +133,13 @@ class _EcranConstructionState extends State<EcranConstruction> {
                   ListView(
                   controller: _defilement,
                   padding: const EdgeInsets.only(bottom: 16),
-                  children: simple || EcranConstruction.alphabetique
-                      ? [for (final g in EcranConstruction.alphabetique ? _parNom(l.lignes) : l.lignes) _ligne(l, g)]
+                  children: simple
+                      ? [for (final g in l.lignes) _ligne(l, g)]
                       : [
                           // 12/11/2026 (Aristide) : en préparation, les secteurs dans l'ordre du catalogue (univers,
                           // rayons, secteurs), pas dans celui du parcours, qui ne sert qu'aux courses.
-                          for (final x in etat.etapes(l, null, ordreBase: secteursOrdreCatalogue(etat)))
+                          for (final x in etat.etapes(l, null,
+                              ordreBase: EcranConstruction.alphabetique ? secteursOrdreRayonsAlphabetique(etat) : secteursOrdreCatalogue(etat)))
                            ...sectionSecteur(pictoEtape(x), 4, [
                             TitreGroupe(
                               key: _bandeaux.putIfAbsent(x.id, GlobalKey.new),
@@ -166,18 +167,12 @@ class _EcranConstructionState extends State<EcranConstruction> {
     );
   }
 
-  /// Les lignes par ordre alphabétique du nom de l'article (17/12/2026).
-  List<LigneListe> _parNom(List<LigneListe> lignes) {
-    String nom(LigneListe g) => normaliser(etat.produit(g.produitId)?.nom ?? '');
-    return [...lignes]..sort((a, b) => nom(a).compareTo(nom(b)));
-  }
-
   Widget _boutonAlphabetique() => KeyedSubtree(
         key: const ValueKey('bouton-alphabetique'),
         child: BoutonBasculeIcone(
           actif: EcranConstruction.alphabetique,
           icone: Icons.sort_by_alpha,
-          libelle: EcranConstruction.alphabetique ? 'Ranger par rayon' : 'Ranger par ordre alphabétique',
+          libelle: EcranConstruction.alphabetique ? 'Rayons dans l\'ordre du catalogue' : 'Rayons par ordre alphabétique',
           onTap: () => setState(() => EcranConstruction.alphabetique = !EcranConstruction.alphabetique),
         ),
       );

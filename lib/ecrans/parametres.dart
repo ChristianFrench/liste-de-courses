@@ -137,98 +137,94 @@ class EcranApparence extends _EcranVivant {
     return PageBase(
       entete: EnTeteFenetre(aide: Aides.apparence, retour: true, icone: Icons.palette_outlined, sousTitre: 'Gérer › Paramètres', titre: 'Apparence'),
       corps: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-        GroupeRetractable(cle: 'apparence/presentation', titre: 'Présentation', image: 'bibliotheque--crayon-pastel', enfants: [
+        // 18/12/2026 : sans bandeau « Présentation » : les deux cadres sont titrés.
+        ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            // 18/12/2026 (Aristide) : deux cadres, « Application » et « Listes », pour tenir sur une page.
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ChoixDeroulant<String>(
-                libelle: 'Palette de l\'application',
-                valeur: Charte.palette.nom,
-                choix: {for (final p in toutesLesPalettes) p.nom: p.nom},
-                apercus: {for (final p in toutesLesPalettes) p.nom: _Echantillon(p)},
-                apercuADroite: true,
-                onChange: (v) {
-                  etat.choisirApparence(v);
-                  Charte.choisirPalette(v);
-                },
-              ),
-              const SizedBox(height: 14),
-              // 09/11/2026 (Aristide) : quatre images de fond, une par saison, au choix ou selon la date ; l'image
-              // choisie s'affiche un instant dans un cadre.
-              ChoixDeroulant<String>(
-                key: const ValueKey('saison-fond'),
-                libelle: 'Images de fond',
-                valeur: etat.saisonFond,
-                choix: {
-                  'auto': 'Selon la saison (${_nomsSaisons[Etat.saisonDu(DateTime.now())]!.toLowerCase()})',
-                  for (final s in _nomsSaisons.keys) s: _nomsSaisons[s]!,
-                },
-                onChange: (s) {
-                  etat.choisirSaisonFond(s);
-                  _montrerFond(context, etat.photoFond);
-                },
-              ),
-              const SizedBox(height: 14),
-              ChoixDeroulant<String>(
-                key: const ValueKey('palette-cadres'),
-                libelle: 'Palette des promotions, mesures, packagings',
-                valeur: cadresActuels,
-                choix: {if (cadresActuels.isEmpty) '': 'Personnalisée', for (final p in palettesCadres) p.$1: p.$1},
-                apercus: {
-                  if (cadresActuels.isEmpty) '': _EchantillonCadres(cadres),
-                  for (final p in palettesCadres) p.$1: _EchantillonCadres((p.$2, p.$3, p.$4)),
-                },
-                apercuADroite: true,
-                onChange: (v) {
-                  final p = palettesCadres.firstWhere((p) => p.$1 == v);
-                  etat.choisirCouleur('promo', p.$2);
-                  etat.choisirCouleur('mesure', p.$3);
-                  etat.choisirCouleur('lot', p.$4);
-                },
-              ),
-              const SizedBox(height: 9),
-              CaseModale(
-                key: const ValueKey('icones-listes'),
-                texte: 'Icônes dans les titres des listes',
-                coche: etat.iconesListes,
-                onChange: etat.montrerIconesListes,
-              ),
-              const SizedBox(height: 14),
-              // 07/11/2026 (Aristide) : taille du débord des images, utilisable seulement avec les icônes.
-              IgnorePointer(
-                ignoring: !etat.iconesListes,
-                child: Opacity(
-                  opacity: etat.iconesListes ? 1 : 0.4,
-                  child: ChoixDeroulant<String>(
-                    key: const ValueKey('debord-icones'),
-                    libelle: 'Débordement des icônes',
-                    valeur: etat.debordIcones,
-                    choix: const {'normal': 'Normal', 'reduit': 'Réduit', 'aucun': 'Aucun'},
-                    onChange: etat.choisirDebordIcones,
-                  ),
+              _Cadre(titre: 'Application', enfants: [
+                ChoixDeroulant<String>(
+                  libelle: 'Palette',
+                  valeur: Charte.palette.nom,
+                  choix: {for (final p in toutesLesPalettes) p.nom: p.nom},
+                  apercus: {for (final p in toutesLesPalettes) p.nom: _Echantillon(p)},
+                  apercuADroite: true,
+                  onChange: (v) {
+                    etat.choisirApparence(v);
+                    Charte.choisirPalette(v);
+                  },
                 ),
-              ),
-              const SizedBox(height: 14),
-              // 17/12/2026 (Aristide) : le zoom des listes et le tri de la préparation, gardés ; les boutons de la
-              // préparation et des courses (loupe, A→Z) changent les mêmes réglages.
-              ChoixDeroulant<int>(
-                key: const ValueKey('zoom-listes'),
-                libelle: 'Zoom des listes',
-                valeur: etat.zoomListes,
-                choix: {for (var i = 0; i < Loupe.paliers.length; i++) i: Loupe.nom(i)},
-                onChange: etat.choisirZoomListes,
-              ),
-              const SizedBox(height: 14),
-              ChoixDeroulant<String>(
-                key: const ValueKey('tri-preparation'),
-                libelle: 'Tri de la liste en préparation',
-                valeur: etat.triPreparation,
-                choix: const {'rayon': 'Par rayon', 'alpha': 'Par ordre alphabétique'},
-                onChange: etat.choisirTriPreparation,
-              ),
+                // 09/11/2026 (Aristide) : quatre images de fond, une par saison, au choix ou selon la date ; l'image
+                // choisie s'affiche un instant dans un cadre.
+                ChoixDeroulant<String>(
+                  key: const ValueKey('saison-fond'),
+                  libelle: 'Images de fond',
+                  valeur: etat.saisonFond,
+                  choix: {
+                    'auto': 'Selon la saison (${_nomsSaisons[Etat.saisonDu(DateTime.now())]!.toLowerCase()})',
+                    for (final s in _nomsSaisons.keys) s: _nomsSaisons[s]!,
+                  },
+                  onChange: (s) {
+                    etat.choisirSaisonFond(s);
+                    _montrerFond(context, etat.photoFond);
+                  },
+                ),
+              ]),
+              const SizedBox(height: 10),
+              _Cadre(titre: 'Listes', enfants: [
+                ChoixDeroulant<String>(
+                  key: const ValueKey('palette-cadres'),
+                  libelle: 'Palette des promotions, mesures, packagings',
+                  valeur: cadresActuels,
+                  choix: {if (cadresActuels.isEmpty) '': 'Personnalisée', for (final p in palettesCadres) p.$1: p.$1},
+                  apercus: {
+                    if (cadresActuels.isEmpty) '': _EchantillonCadres(cadres),
+                    for (final p in palettesCadres) p.$1: _EchantillonCadres((p.$2, p.$3, p.$4)),
+                  },
+                  apercuADroite: true,
+                  onChange: (v) {
+                    final p = palettesCadres.firstWhere((p) => p.$1 == v);
+                    etat.choisirCouleur('promo', p.$2);
+                    etat.choisirCouleur('mesure', p.$3);
+                    etat.choisirCouleur('lot', p.$4);
+                  },
+                ),
+                // 18/12/2026 (Aristide) : un seul choix pour les icônes des titres (avant : une case et le débordement).
+                ChoixDeroulant<String>(
+                  key: const ValueKey('icones-listes'),
+                  libelle: 'Icônes des titres',
+                  valeur: !etat.iconesListes ? 'sans' : (etat.debordIcones == 'aucun' ? 'minimum' : etat.debordIcones),
+                  choix: const {'sans': 'Sans icône', 'normal': 'Icône normale', 'reduit': 'Icône réduite', 'minimum': 'Icône minimum'},
+                  onChange: (v) {
+                    if (v == 'sans') {
+                      etat.montrerIconesListes(false);
+                    } else {
+                      etat.choisirDebordIcones(v == 'minimum' ? 'aucun' : v);
+                      etat.montrerIconesListes(true);
+                    }
+                  },
+                ),
+                // 17/12/2026 (Aristide) : le zoom des listes et le tri de la préparation, gardés ; les boutons de la
+                // préparation et des courses (loupe, A→Z) changent les mêmes réglages.
+                ChoixDeroulant<int>(
+                  key: const ValueKey('zoom-listes'),
+                  libelle: 'Zoom',
+                  valeur: etat.zoomListes,
+                  choix: {for (var i = 0; i < Loupe.paliers.length; i++) i: Loupe.nom(i)},
+                  onChange: etat.choisirZoomListes,
+                ),
+                ChoixDeroulant<String>(
+                  key: const ValueKey('tri-preparation'),
+                  libelle: 'Tri en préparation',
+                  valeur: etat.triPreparation,
+                  choix: const {'rayon': 'Rayons dans l\'ordre du catalogue', 'alpha': 'Rayons par ordre alphabétique'},
+                  onChange: etat.choisirTriPreparation,
+                ),
+              ]),
             ]),
           ),
-        ]),
+        ],
       ]),
       // 17/12/2026 (Aristide) : l'aperçu reste visible en bas de l'écran, quel que soit le nombre de réglages ; il
       // suit aussi le zoom et le tri choisis (au plus 40 % de la hauteur, avec son propre défilement).
@@ -305,8 +301,21 @@ class _ExempleListe extends StatelessWidget {
     }
 
     if (alpha) {
-      // Tri alphabétique : les articles à la suite, sans bandeaux de secteur, comme en préparation.
+      // 18/12/2026 : rayons par ordre alphabétique (Crèmerie avant Fruits et légumes), mêmes bandeaux.
       return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ...section('Crèmerie', 'Yaourts et desserts', [
+          ligne('Yaourts nature', 1, [code('LOT3+1', promo), code('×12', lot)]),
+        ]),
+        ...section('Crèmerie', 'Lait', [
+          ligne('Lait demi-écrémé', 2, [code('1l', mesure), code('×6', lot)]),
+        ]),
+        ...section('Fruits et légumes', 'Fruits', [
+          ligne('Pommes Golden', 1, [code('kg', mesure)]),
+          ligne('Bananes', 2, [code('PX1,99€', promo)]),
+        ]),
+      ]);
+    }
+    return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ligne('Bananes', 2, [code('PX1,99€', promo)]),
         ligne('Lait demi-écrémé', 2, [code('1l', mesure), code('×6', lot)]),
         ligne('Pommes Golden', 1, [code('kg', mesure)]),
@@ -327,6 +336,26 @@ class _ExempleListe extends StatelessWidget {
       ]),
     ]);
   }
+}
+
+/// Un cadre titré (titre sur la bordure, comme les zones de saisie) qui regroupe des réglages (18/12/2026).
+class _Cadre extends StatelessWidget {
+  const _Cadre({required this.titre, required this.enfants});
+  final String titre;
+  final List<Widget> enfants;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+        decoration: InputDecoration(
+          labelText: titre,
+          labelStyle: Charte.texte(17, gras: true, couleur: Charte.encre),
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          contentPadding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < enfants.length; i++) ...[if (i > 0) const SizedBox(height: 8), enfants[i]],
+        ]),
+      );
 }
 
 /// Les trois couleurs d'une palette des cadres, côte à côte.

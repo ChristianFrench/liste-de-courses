@@ -15,7 +15,7 @@ import '../navigation.dart';
 import '../theme.dart';
 import 'recettes.dart';
 import 'catalogue.dart'
-    show actionsNonPlace, autreMarque, modifierArticle, nouveauProduit, placerNonPlaces, secteursOrdreCatalogue;
+    show actionsNonPlace, autreMarque, modifierArticle, nouveauProduit, placerNonPlaces, secteursOrdreCatalogue, secteursOrdreRayonsAlphabetique;
 
 part 'travail/nouvelle_liste.dart';
 part 'travail/preparation.dart';
