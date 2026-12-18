@@ -224,28 +224,23 @@ class EcranApparence extends _EcranVivant {
             ]),
           ),
         ],
-      ]),
-      // 17/12/2026 (Aristide) : l'aperçu reste visible en bas de l'écran, quel que soit le nombre de réglages ; il
-      // suit aussi le zoom et le tri choisis (au plus 40 % de la hauteur, avec son propre défilement).
-      bas: [
+        // 17/12/2026 (Aristide) : l'aperçu suit aussi le zoom et le tri choisis ; 18/12 : placé juste sous les
+        // réglages (il était fixé en bas de l'écran, avec un espace inutile au-dessus).
         GroupeRetractable(cle: 'apparence/apercu', titre: 'Aperçu', icone: Icons.visibility_outlined, enfants: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(top: 8),
-              child: MediaQuery(
-                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Loupe.paliers[etat.zoomListes])),
-                child: _ExempleListe(
-                    icones: etat.iconesListes,
-                    taille: Etat.tailleDebord(etat.debordIcones),
-                    cadres: cadres,
-                    palette: Charte.palette.nom,
-                    alpha: etat.triPreparation == 'alpha'),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Loupe.paliers[etat.zoomListes])),
+              child: _ExempleListe(
+                  icones: etat.iconesListes,
+                  taille: Etat.tailleDebord(etat.debordIcones),
+                  cadres: cadres,
+                  palette: Charte.palette.nom,
+                  alpha: etat.triPreparation == 'alpha'),
             ),
           ),
         ]),
-      ],
+      ]),
     );
   }
 }
