@@ -13,7 +13,7 @@ class EcranConstruction extends StatefulWidget {
   /// les versions le 17/11/2026 (Aristide). Coupé par certains essais.
   static bool recettes = true;
 
-  /// 17/12/2026 (Aristide) : bouton du bandeau, à côté de « Recette » et de la loupe ; 18/12 : les rayons par
+  /// 17/12/2026 (Aristide) : bouton du bandeau, à côté de « Recette » et de la loupe ; 18/12 : les secteurs par
   /// ordre alphabétique de leur nom (mêmes bandeaux de secteur) ; un second appui revient à l'ordre du catalogue. Réglage gardé,
   /// aussi dans Gérer › Paramètres › Apparence.
   static bool get alphabetique => Etat.instance.triPreparation == 'alpha';
@@ -139,7 +139,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                           // 12/11/2026 (Aristide) : en préparation, les secteurs dans l'ordre du catalogue (univers,
                           // rayons, secteurs), pas dans celui du parcours, qui ne sert qu'aux courses.
                           for (final x in etat.etapes(l, null,
-                              ordreBase: EcranConstruction.alphabetique ? secteursOrdreRayonsAlphabetique(etat) : secteursOrdreCatalogue(etat)))
+                              ordreBase: EcranConstruction.alphabetique ? secteursOrdreAlphabetique(etat) : secteursOrdreCatalogue(etat)))
                            ...sectionSecteur(pictoEtape(x), 4, [
                             TitreGroupe(
                               key: _bandeaux.putIfAbsent(x.id, GlobalKey.new),
@@ -172,7 +172,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         child: BoutonBasculeIcone(
           actif: EcranConstruction.alphabetique,
           icone: Icons.sort_by_alpha,
-          libelle: EcranConstruction.alphabetique ? 'Rayons dans l\'ordre du catalogue' : 'Rayons par ordre alphabétique',
+          libelle: EcranConstruction.alphabetique ? 'Secteurs dans l\'ordre du catalogue' : 'Secteurs par ordre alphabétique',
           onTap: () => setState(() => EcranConstruction.alphabetique = !EcranConstruction.alphabetique),
         ),
       );

@@ -1362,9 +1362,11 @@ List<String> secteursOrdreCatalogue(Etat etat) {
 
 /// 18/12/2026 (Aristide) : le tri « alphabétique » de la préparation se fait sur les noms des rayons ; dans un
 /// rayon, ses secteurs dans l'ordre du catalogue. La présentation (bandeaux de secteur) ne change pas.
-List<String> secteursOrdreRayonsAlphabetique(Etat etat) {
-  final rayons = [...etat.rayonsVisibles]..sort((a, b) => normaliser(a.nom).compareTo(normaliser(b.nom)));
-  return [for (final r in rayons) for (final s in etat.secteursVisibles(r.id)) s.id];
+/// 18/12/2026 (Aristide) : le tri A→Z de la préparation porte sur le nom du SECTEUR affiché (bandeau), tous rayons confondus.
+List<String> secteursOrdreAlphabetique(Etat etat) {
+  final secteurs = [for (final r in etat.rayonsVisibles) ...etat.secteursVisibles(r.id)]
+    ..sort((a, b) => normaliser(a.nom).compareTo(normaliser(b.nom)));
+  return [for (final s in secteurs) s.id];
 }
 
 List<Rayon> _rayonsRanges(Etat etat) {

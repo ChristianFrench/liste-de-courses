@@ -137,13 +137,12 @@ class EcranApparence extends _EcranVivant {
     return PageBase(
       entete: EnTeteFenetre(aide: Aides.apparence, retour: true, icone: Icons.palette_outlined, sousTitre: 'Gérer › Paramètres', titre: 'Apparence'),
       corps: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-        // 18/12/2026 : sans bandeau « Présentation » : les deux cadres sont titrés.
+        // 18/12/2026 : sans bandeau « Présentation », ni cadres « Application » / « Listes » (Aristide).
         ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            // 18/12/2026 (Aristide) : deux cadres, « Application » et « Listes », pour tenir sur une page.
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _Cadre(titre: 'Application', enfants: [
+              _Reglages([
                 ChoixDeroulant<String>(
                   libelle: 'Palette',
                   valeur: Charte.palette.nom,
@@ -172,7 +171,7 @@ class EcranApparence extends _EcranVivant {
                 ),
               ]),
               const SizedBox(height: 10),
-              _Cadre(titre: 'Listes', enfants: [
+              _Reglages([
                 ChoixDeroulant<String>(
                   key: const ValueKey('palette-cadres'),
                   libelle: 'Palette des promotions, mesures, packagings',
@@ -218,7 +217,7 @@ class EcranApparence extends _EcranVivant {
                   key: const ValueKey('tri-preparation'),
                   libelle: 'Tri en préparation',
                   valeur: etat.triPreparation,
-                  choix: const {'rayon': 'Rayons dans l\'ordre du catalogue', 'alpha': 'Rayons par ordre alphabétique'},
+                  choix: const {'rayon': 'Secteurs dans l\'ordre du catalogue', 'alpha': 'Secteurs par ordre alphabétique'},
                   onChange: etat.choisirTriPreparation,
                 ),
               ]),
@@ -301,17 +300,17 @@ class _ExempleListe extends StatelessWidget {
     }
 
     if (alpha) {
-      // 18/12/2026 : rayons par ordre alphabétique (Crèmerie avant Fruits et légumes), mêmes bandeaux.
+      // 18/12/2026 : secteurs par ordre alphabétique de leur nom (Fruits, Lait, Yaourts et desserts), mêmes bandeaux.
       return Column(key: const ValueKey('exemple-apparence'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ...section('Crèmerie', 'Yaourts et desserts', [
-          ligne('Yaourts nature', 1, [code('LOT3+1', promo), code('×12', lot)]),
+        ...section('Fruits et légumes', 'Fruits', [
+          ligne('Pommes Golden', 1, [code('kg', mesure)]),
+          ligne('Bananes', 2, [code('PX1,99€', promo)]),
         ]),
         ...section('Crèmerie', 'Lait', [
           ligne('Lait demi-écrémé', 2, [code('1l', mesure), code('×6', lot)]),
         ]),
-        ...section('Fruits et légumes', 'Fruits', [
-          ligne('Pommes Golden', 1, [code('kg', mesure)]),
-          ligne('Bananes', 2, [code('PX1,99€', promo)]),
+        ...section('Crèmerie', 'Yaourts et desserts', [
+          ligne('Yaourts nature', 1, [code('LOT3+1', promo), code('×12', lot)]),
         ]),
       ]);
     }
@@ -331,24 +330,15 @@ class _ExempleListe extends StatelessWidget {
   }
 }
 
-/// Un cadre titré (titre sur la bordure, comme les zones de saisie) qui regroupe des réglages (18/12/2026).
-class _Cadre extends StatelessWidget {
-  const _Cadre({required this.titre, required this.enfants});
-  final String titre;
+/// Des réglages empilés, espacés de 8 (18/12/2026 ; sans cadre titré depuis le même jour, Aristide).
+class _Reglages extends StatelessWidget {
+  const _Reglages(this.enfants);
   final List<Widget> enfants;
 
   @override
-  Widget build(BuildContext context) => InputDecorator(
-        decoration: InputDecoration(
-          labelText: titre,
-          labelStyle: Charte.texte(17, gras: true, couleur: Charte.encre),
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          contentPadding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < enfants.length; i++) ...[if (i > 0) const SizedBox(height: 8), enfants[i]],
-        ]),
-      );
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < enfants.length; i++) ...[if (i > 0) const SizedBox(height: 8), enfants[i]],
+      ]);
 }
 
 /// Les trois couleurs d'une palette des cadres, côte à côte.
