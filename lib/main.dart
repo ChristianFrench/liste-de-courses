@@ -85,7 +85,8 @@ Future<void> main() async {
   runApp(ListeDeCoursesApp(accueil: avecOuverture ? const AttenteImages(child: Coquille()) : null));
   // Marques et natures Open Food Facts (12/11/2026) : utiles à la recherche seulement, lues après la première
   // image au lieu de retarder l'ouverture (0,4 s dans le navigateur).
-  WidgetsBinding.instance.addPostFrameCallback((_) => Future<void>.delayed(const Duration(milliseconds: 300), Etat.instance.chargerMarquesType));
+  WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Future<void>.delayed(const Duration(milliseconds: 300), Etat.instance.chargerMarquesType));
   if (!kIsWeb) TicketRecu.demarrer();
   if (demonstration) {
     // Le catalogue commun du moment, embarqué à la compilation (rien n'est échangé avec le serveur).
@@ -107,7 +108,9 @@ class OutilEditeurApp extends StatelessWidget {
   const OutilEditeurApp({super.key});
 
   @override
-  Widget build(BuildContext context) => ListeDeCoursesApp(accueil: const EcranOutilEditeur(), titre: outilCatalogues ? 'Emplettes · catalogues' : 'Emplettes · administration');
+  Widget build(BuildContext context) => ListeDeCoursesApp(
+      accueil: const EcranOutilEditeur(),
+      titre: outilCatalogues ? 'Emplettes · catalogues' : 'Emplettes · administration');
 }
 
 class ListeDeCoursesApp extends StatelessWidget {
@@ -133,26 +136,54 @@ class ListeDeCoursesApp extends StatelessWidget {
       ],
       // L'accueil montre ce qui est en cours (préparations, courses) avec de quoi le reprendre.
       home: accueil ?? const Coquille(),
-      builder: (context, enfant) => CallbackShortcuts(
-        // Sous Windows, Échap = retour système
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () => Nav.i.racine.currentState?.maybePop(),
-        },
-        child: Focus(
-          autofocus: true,
-          child: FormatTelephone(
-            child: BarreEtatVisible(
-              child: demonstration
-                  ? Banner(message: 'DÉMO', location: BannerLocation.topEnd, color: const Color(0xFFC62828), child: enfant!)
-                  // 10/12/2026 : fenêtre bloquante pendant une réception en nombre de la synchronisation.
-                  : outilEditeur
-                      ? enfant!
-                      : Stack(fit: StackFit.expand, children: [enfant!, const VoileSynchronisation()]),
+      // 18/12/2026 : dans le navigateur, la fenêtre reçoit le focus pendant l'ouverture, avant la première mise en
+      // page du nouvel arbre (« Bad state: RenderBox was not laid out ») ; cette politique de parcours du focus
+      // laisse de côté, sans les mesurer, les éléments pas encore mis en page.
+      builder: (context, enfant) => FocusTraversalGroup(
+        policy: PolitiqueFocusOuverture(),
+        child: CallbackShortcuts(
+          // Sous Windows, Échap = retour système
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () => Nav.i.racine.currentState?.maybePop(),
+          },
+          child: Focus(
+            autofocus: true,
+            child: FormatTelephone(
+              child: BarreEtatVisible(
+                child: demonstration
+                    ? Banner(
+                        message: 'DÉMO',
+                        location: BannerLocation.topEnd,
+                        color: const Color(0xFFC62828),
+                        child: enfant!)
+                    // 10/12/2026 : fenêtre bloquante pendant une réception en nombre de la synchronisation.
+                    : outilEditeur
+                        ? enfant!
+                        : Stack(fit: StackFit.expand, children: [enfant!, const VoileSynchronisation()]),
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Ordre de lecture habituel, mais les éléments dont la boîte n'est pas encore mise en page (ouverture, changement
+/// d'écran) sont placés à la fin sans être mesurés : les mesurer lève une erreur (18/12/2026).
+class PolitiqueFocusOuverture extends ReadingOrderTraversalPolicy {
+  PolitiqueFocusOuverture();
+
+  static bool _misEnPage(FocusNode n) {
+    final o = n.context?.findRenderObject();
+    return o == null || o is! RenderBox || (o.attached && o.hasSize);
+  }
+
+  @override
+  Iterable<FocusNode> sortDescendants(Iterable<FocusNode> descendants, FocusNode currentNode) {
+    final prets = descendants.where(_misEnPage).toList();
+    if (prets.length == descendants.length) return super.sortDescendants(descendants, currentNode);
+    return [...super.sortDescendants(prets, currentNode), ...descendants.where((n) => !_misEnPage(n))];
   }
 }
 

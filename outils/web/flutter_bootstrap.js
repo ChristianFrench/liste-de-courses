@@ -5,7 +5,8 @@
 // garde l'application sur l'appareil pour qu'elle s'ouvre sans réseau.
 _flutter.loader.load();
 
-// Mise en réserve (plus de 30 Mo) seulement une fois l'application affichée : au premier lancement, elle
+// Mise en réserve (environ 40 Mo, fichier par fichier, seuls les fichiers changés au rechargement ; illustrations
+// des recettes à la demande, 18/12/2026) seulement une fois l'application affichée : au premier lancement, elle
 // partageait le réseau avec le chargement de l'application et retardait son ouverture (11/11/2026).
 if ('serviceWorker' in navigator) {
   let inscrit = false;
