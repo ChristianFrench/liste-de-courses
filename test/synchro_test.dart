@@ -769,8 +769,13 @@ void main() {
       s.noterRafale(recus: 3);
       expect(s.receptionEnNombre, isFalse, reason: 'quelques modifications : rien ne bloque');
       await t.pump(const Duration(seconds: 3));
-      s.noterRafale(recus: Synchro.seuilRafale);
+      s.noterRafale(recus: Synchro.seuilRafale, objets: [
+        {'t': 'produit'},
+        {'t': 'ligne_liste'},
+        {'t': 'ticket'},
+      ]);
       expect(s.receptionEnNombre, isTrue);
+      expect(s.rafaleDonnees, {'Catalogue', 'Listes'}, reason: '18/12/2026 : catégories montrées, sans nombres');
       await t.pump(const Duration(seconds: 1));
       s.noterRafale(appliques: 5);
       await t.pump(const Duration(milliseconds: 1500));
@@ -778,6 +783,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(s.receptionEnNombre, isFalse);
       expect(s.rafaleRecue, 0);
+      expect(s.rafaleDonnees, isEmpty);
     }
   });
 }

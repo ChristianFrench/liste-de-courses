@@ -961,15 +961,19 @@ class Synchro extends ChangeNotifier {
 
   /// 18/12/2026 (Aristide) : la fenêtre ne montre plus de nombres (inquiétants) mais le genre des données reçues.
   final rafaleDonnees = <String>{};
-  final _rafaleParGenre = <String, int>{};
-  static const genresDonnees = ['Foyer', 'Catalogue', 'Magasins et parcours', 'Listes', 'Tickets', 'Réglages'];
+  final _rafaleParTable = <String, int>{};
+  DateTime? _derniereReceptionRafale;
+  var _integrationRafale = Duration.zero;
+  var _lotsRafale = 0;
+
+  /// Quatre catégories, assez peu pour être lues pendant une réception courte (18/12/2026, Aristide) ; le journal
+  /// garde le détail par table.
+  static const genresDonnees = ['Catalogue', 'Magasins', 'Listes', 'Foyer'];
   static String? genreDonnees(String? table) => switch (table) {
-        'foyer' || 'membre' || 'invitation' => 'Foyer',
         'rayon' || 'secteur' || 'produit' || 'marque' || 'packaging' || 'type_promotion' => 'Catalogue',
-        'magasin' || 'emplacement' || 'parcours' => 'Magasins et parcours',
-        'liste' || 'ligne_liste' => 'Listes',
-        'ticket' => 'Tickets',
-        'parametre' => 'Réglages',
+        'magasin' || 'emplacement' || 'parcours' => 'Magasins',
+        'liste' || 'ligne_liste' || 'ticket' => 'Listes',
+        'foyer' || 'membre' || 'invitation' || 'parametre' => 'Foyer',
         _ => null,
       };
   DateTime? _debutRafale;
@@ -988,11 +992,11 @@ class Synchro extends ChangeNotifier {
     final avant = receptionEnNombre;
     final genres = rafaleDonnees.length;
     for (final o in objets ?? const []) {
-      final g = genreDonnees(o is Map ? (o['t'] ?? o['tab']) as String? : null);
-      if (g != null) {
-        rafaleDonnees.add(g);
-        _rafaleParGenre[g] = (_rafaleParGenre[g] ?? 0) + 1;
-      }
+      final t = o is Map ? (o['t'] ?? o['tab']) as String? : null;
+      final g = genreDonnees(t);
+      if (g != null) rafaleDonnees.add(g);
+      if (t != null) _rafaleParTable[t] = (_rafaleParTable[t] ?? 0) + 1;
+      _derniereReceptionRafale = DateTime.now();
     }
     _debutRafale ??= DateTime.now();
     rafaleRecue += recus;
@@ -1010,12 +1014,27 @@ class Synchro extends ChangeNotifier {
       return;
     }
     final etait = receptionEnNombre;
-    // 18/12/2026 (Aristide) : ce que « coûte » une réception en nombre, dans le journal (Dépannage).
+    // 18/12/2026 (Aristide) : ce que « coûte » une réception en nombre, en détail, dans le journal (Dépannage) :
+    // durée totale, temps de réception (premier au dernier objet reçu), temps d'intégration dans la base, puis
+    // le nombre d'objets reçus par catégorie et par table.
     if (etait && d != null) {
-      _noter('Réception en nombre : ${DateTime.now().difference(d).inSeconds} s, '
-          '${[for (final g in genresDonnees) if (_rafaleParGenre[g] != null) '$g ${_rafaleParGenre[g]}'].join(', ')}');
+      String sec(Duration x) => '${(x.inMilliseconds / 1000).toStringAsFixed(1)} s';
+      final fin = DateTime.now();
+      final reception = (_derniereReceptionRafale ?? d).difference(d);
+      final total = _rafaleParTable.values.fold(0, (a, b) => a + b);
+      final parGenre = [
+        for (final g in [...genresDonnees, null])
+          if (_rafaleParTable.keys.any((t) => genreDonnees(t) == g))
+            '${g ?? 'Autres'} ${_rafaleParTable.entries.where((e) => genreDonnees(e.key) == g).fold(0, (a, e) => a + e.value)} '
+                '(${[for (final e in _rafaleParTable.entries.where((e) => genreDonnees(e.key) == g)) '${e.key} ${e.value}'].join(', ')})',
+      ];
+      _noter('Réception en nombre : $total objets en ${sec(fin.difference(d))} — réception ${sec(reception)}, '
+          'intégration ${sec(_integrationRafale)} en $_lotsRafale lot${_lotsRafale > 1 ? 's' : ''} ; ${parGenre.join(' ; ')}');
     }
-    _rafaleParGenre.clear();
+    _rafaleParTable.clear();
+    _derniereReceptionRafale = null;
+    _integrationRafale = Duration.zero;
+    _lotsRafale = 0;
     _debutRafale = null;
     rafaleRecue = rafaleAppliquee = 0;
     rafaleDonnees.clear();
@@ -1124,7 +1143,12 @@ class Synchro extends ChangeNotifier {
     _recus.clear();
     if (lot.isEmpty) return;
     try {
+      final chrono = Stopwatch()..start();
       final n = _etat.integrerDistant(lot);
+      if (_debutRafale != null) {
+        _integrationRafale += chrono.elapsed;
+        _lotsRafale++;
+      }
       // Un appareil qui n'a pas encore la correction peut renvoyer deux homonymes dans le même secteur.
       _etat.corrigerHomonymes();
       recus += n;
