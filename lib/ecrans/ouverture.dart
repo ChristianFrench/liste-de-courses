@@ -219,14 +219,15 @@ class VoileSynchronisation extends StatelessWidget {
       listenable: s,
       builder: (context, _) {
         if (!s.receptionEnNombre) return const SizedBox.shrink();
-        final n = s.rafaleAppliquee > 0 ? s.rafaleAppliquee : s.rafaleRecue;
+        // 18/12/2026 (Aristide) : plus de nombre de modifications, le genre des données reçues.
+        final genres = [for (final g in Synchro.genresDonnees) if (s.rafaleDonnees.contains(g)) g];
         return Positioned.fill(
           child: AbsorbPointer(
             child: Material(
               color: const Color(0x55000000),
               child: FenetreOuverture(
-                titre: 'Synchronisation du foyer',
-                texte: '$n modification${n > 1 ? 's' : ''} reçue${n > 1 ? 's' : ''}, en cours d’intégration…\nPatientez quelques instants.',
+                titre: 'Synchronisation en cours',
+                texte: genres.isEmpty ? 'Patientez quelques instants.' : '${genres.join(', ')}\nPatientez quelques instants.',
                 valeur: null,
               ),
             ),

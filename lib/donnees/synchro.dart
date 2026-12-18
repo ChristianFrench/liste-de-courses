@@ -943,8 +943,9 @@ class Synchro extends ChangeNotifier {
     _dernierEtatRecu = DateTime.now();
     if (contenu.isEmpty || de == noeud) return;
     final m = CatalogueCommun.deballer(contenu);
-    noterRafale();
-    _recus.addAll([for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)]);
+    final objets = [for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)];
+    noterRafale(objets: objets);
+    _recus.addAll(objets);
     _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
   }
 
@@ -957,6 +958,20 @@ class Synchro extends ChangeNotifier {
   static const seuilRafale = 20;
   static const dureeMaxRafale = Duration(seconds: 90);
   int rafaleRecue = 0, rafaleAppliquee = 0;
+
+  /// 18/12/2026 (Aristide) : la fenêtre ne montre plus de nombres (inquiétants) mais le genre des données reçues.
+  final rafaleDonnees = <String>{};
+  final _rafaleParGenre = <String, int>{};
+  static const genresDonnees = ['Foyer', 'Catalogue', 'Magasins et parcours', 'Listes', 'Tickets', 'Réglages'];
+  static String? genreDonnees(String? table) => switch (table) {
+        'foyer' || 'membre' || 'invitation' => 'Foyer',
+        'rayon' || 'secteur' || 'produit' || 'marque' || 'packaging' || 'type_promotion' => 'Catalogue',
+        'magasin' || 'emplacement' || 'parcours' => 'Magasins et parcours',
+        'liste' || 'ligne_liste' => 'Listes',
+        'ticket' => 'Tickets',
+        'parametre' => 'Réglages',
+        _ => null,
+      };
   DateTime? _debutRafale;
   Timer? _finRafale;
 
@@ -969,14 +984,22 @@ class Synchro extends ChangeNotifier {
   }
 
   @visibleForTesting
-  void noterRafale({int recus = 0, int appliques = 0}) {
+  void noterRafale({int recus = 0, int appliques = 0, List<dynamic>? objets}) {
     final avant = receptionEnNombre;
+    final genres = rafaleDonnees.length;
+    for (final o in objets ?? const []) {
+      final g = genreDonnees(o is Map ? (o['t'] ?? o['tab']) as String? : null);
+      if (g != null) {
+        rafaleDonnees.add(g);
+        _rafaleParGenre[g] = (_rafaleParGenre[g] ?? 0) + 1;
+      }
+    }
     _debutRafale ??= DateTime.now();
     rafaleRecue += recus;
     rafaleAppliquee += appliques;
     _finRafale?.cancel();
     _finRafale = Timer(const Duration(seconds: 2), _terminerRafale);
-    if (receptionEnNombre != avant) notifyListeners();
+    if (receptionEnNombre != avant || (receptionEnNombre && rafaleDonnees.length != genres)) notifyListeners();
   }
 
   void _terminerRafale() {
@@ -987,8 +1010,15 @@ class Synchro extends ChangeNotifier {
       return;
     }
     final etait = receptionEnNombre;
+    // 18/12/2026 (Aristide) : ce que « coûte » une réception en nombre, dans le journal (Dépannage).
+    if (etait && d != null) {
+      _noter('Réception en nombre : ${DateTime.now().difference(d).inSeconds} s, '
+          '${[for (final g in genresDonnees) if (_rafaleParGenre[g] != null) '$g ${_rafaleParGenre[g]}'].join(', ')}');
+    }
+    _rafaleParGenre.clear();
     _debutRafale = null;
     rafaleRecue = rafaleAppliquee = 0;
+    rafaleDonnees.clear();
     _finRafale = null;
     if (etait) notifyListeners();
   }
@@ -1068,7 +1098,7 @@ class Synchro extends ChangeNotifier {
         // Seul un rattrapage (réponse à « bonjour », adressée à cet appareil) compte pour la fenêtre : une
         // modification faite en direct sur un autre appareil (ex. un article supprimé, qui renumérote les
         // autres) n'est pas un historique remonté (13/12/2026, fenêtre « 28 modifications » à tort).
-        if (pour == noeud) noterRafale(recus: (m['objets'] as List).length);
+        if (pour == noeud) noterRafale(recus: (m['objets'] as List).length, objets: m['objets'] as List);
         _recus.addAll([for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)]);
         _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
     }
