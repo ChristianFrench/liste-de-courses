@@ -204,13 +204,21 @@ void main() {
       expect(e.quantiteInsuffisante(e.ligne(l, 'p2')!), isNull);
     });
 
-    test('mail : la liste est rangée par rayon ; option « tout le foyer » pour les adresses', () {
+    test('mail : la liste est groupée comme dans la préparation ; option « tout le foyer » pour les adresses', () {
       final e = Etat.instance;
       final l = e.liste('l4')!;
       final texte = texteListe(e, l);
       expect(texte, startsWith('Emplettes · Magasin 1 · 9 articles'));
-      expect(texte.indexOf('FRAIS - '), lessThan(texte.indexOf('ÉPICERIE - ')), reason: 'rayon et secteur, dans l\'ordre du magasin');
+      expect(texte.indexOf('CRÈMERIE\n'), lessThan(texte.indexOf('CONSERVES ET PÂTES\n')), reason: 'par secteur, ordre du catalogue');
       expect(texte, contains('NON PLACÉ'));
+      // 20/12/2026 (Aristide) : présentation par rayon et tri A→Z, comme dans l'application.
+      e.presentationPreparation = 'rayon';
+      expect(texteListe(e, l).indexOf('FRAIS\n'), lessThan(texteListe(e, l).indexOf('ÉPICERIE\n')));
+      e.triPreparation = 'alpha';
+      expect(texteListe(e, l).indexOf('DROGUERIE\n'), lessThan(texteListe(e, l).indexOf('FRAIS\n')));
+      e
+        ..presentationPreparation = 'secteur'
+        ..triPreparation = 'rayon';
       final html = htmlListe(e, l);
       expect(html, contains('<b>Emplettes · Magasin 1 · 9 articles</b>'));
       expect(html, contains('<div>3 × Pâtes <span style="color:#c62828">promo'), reason: 'quantité devant, promo en rouge');

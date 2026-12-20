@@ -13,6 +13,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'demonstration.dart';
 import 'messages.dart';
 import 'modele.dart';
+import 'import_texte.dart' show normaliser;
+import 'ordre_secteurs.dart';
 
 // Envoi des mails (liste, résumé, invitation) et tickets de caisse en PDF.
 // Depuis le 28/10/2026, les mails partent directement par EmailJS (la Gmail de l'application, reliée par le
@@ -128,11 +130,13 @@ String _echapper(String t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 /// Une ligne de la liste envoyée : quantité, nom, marque, packaging (le lot, sans la mesure), promotion.
 typedef _LigneMail = ({int quantite, String nom, String detail, String promo});
 
-/// Les articles de la liste par « Rayon - Secteur », dans l'ordre du magasin ; les non placés à la fin
-/// (30/10/2026).
+/// Les articles de la liste groupés comme dans la préparation (20/12/2026, Aristide) : par rayon ou par secteur
+/// (Etat.presentationPreparation), dans l'ordre du catalogue ou par ordre alphabétique du nom du groupe
+/// (Etat.triPreparation) ; une liste simple garde l'ordre de saisie, sans titres ; les non placés à la fin.
 List<(String, List<_LigneMail>)> _groupesListe(Etat etat, Liste l) {
   final parSecteur = <String, List<_LigneMail>>{};
   final nonPlaces = <_LigneMail>[];
+  final dansLOrdre = <_LigneMail>[];
   for (final g in l.lignes) {
     final p = etat.produit(g.produitId);
     if (p == null) continue;
@@ -144,6 +148,7 @@ List<(String, List<_LigneMail>)> _groupesListe(Etat etat, Liste l) {
     ].join(' · ');
     final promo = g.promotion == null ? '' : (g.promotion!.libelle.isEmpty ? 'promotion' : g.promotion!.libelle);
     final ligne = (quantite: g.quantite, nom: p.nom, detail: detail, promo: promo);
+    dansLOrdre.add(ligne);
     final s = etat.secteurDe(l.magasinId, p.id);
     if (s == null) {
       nonPlaces.add(ligne);
@@ -151,23 +156,47 @@ List<(String, List<_LigneMail>)> _groupesListe(Etat etat, Liste l) {
       parSecteur.putIfAbsent(s.id, () => []).add(ligne);
     }
   }
-  return [
+  if (etat.simples.contains(l.id)) return [('', dansLOrdre)];
+  final alpha = etat.triPreparation == 'alpha';
+  final parRayon = etat.presentationPreparation == 'rayon';
+  final ordre = [
+    ...(alpha && !parRayon ? secteursOrdreAlphabetique(etat) : secteursOrdreCatalogue(etat)),
     for (final r in etat.rayonsDu(l.magasinId))
-      for (final s in etat.secteursDu(r.id))
-        if (parSecteur[s.id] case final lignes?) (r.nom == s.nom ? r.nom : '${r.nom} - ${s.nom}', lignes),
-    if (nonPlaces.isNotEmpty) ('Non placé', nonPlaces),
+      for (final s in etat.secteursDu(r.id)) s.id,
   ];
+  final vus = <String>{};
+  final secteurs = [for (final id in ordre) if (parSecteur.containsKey(id) && vus.add(id)) id];
+  final groupes = <(String, List<_LigneMail>)>[];
+  if (parRayon) {
+    final parRayonId = <String, List<_LigneMail>>{};
+    final rayons = <String>[];
+    for (final id in secteurs) {
+      final r = etat.secteur(id)?.rayonId ?? '';
+      if (!parRayonId.containsKey(r)) rayons.add(r);
+      (parRayonId[r] ??= []).addAll(parSecteur[id]!);
+    }
+    String nom(String r) => etat.rayon(r)?.nom ?? '';
+    if (alpha) rayons.sort((a, b) => normaliser(nom(a)).compareTo(normaliser(nom(b))));
+    for (final r in rayons) {
+      groupes.add((nom(r), parRayonId[r]!));
+    }
+  } else {
+    for (final id in secteurs) {
+      groupes.add((etat.secteur(id)?.nom ?? '', parSecteur[id]!));
+    }
+  }
+  return [...groupes, if (nonPlaces.isNotEmpty) ('Non placé', nonPlaces)];
 }
 
 String _enTeteListe(Etat etat, Liste l) => 'Emplettes · ${etat.magasin(l.magasinId)?.nom ?? ''} · ${l.lignes.length} articles';
 
-/// Texte de la liste (messagerie de l'appareil), par rayon et secteur dans l'ordre du magasin.
+/// Texte de la liste (messagerie de l'appareil), groupée comme dans la préparation.
 String texteListe(Etat etat, Liste l) {
   final b = StringBuffer('${_enTeteListe(etat, l)}\n');
   final commentaire = etat.commentaire(l);
   if (commentaire != null) b.write('\n$commentaire\n');
   for (final (titre, lignes) in _groupesListe(etat, l)) {
-    b.write('\n${titre.toUpperCase()}\n');
+    b.write(titre.isEmpty ? '\n' : '\n${titre.toUpperCase()}\n');
     for (final x in lignes) {
       b.write('- ${x.quantite > 1 ? '${x.quantite} × ' : ''}${x.nom}'
           '${x.detail.isEmpty ? '' : ', ${x.detail}'}${x.promo.isEmpty ? '' : ' (promo : ${x.promo})'}\n');
@@ -185,7 +214,7 @@ String htmlListe(Etat etat, Liste l) {
   final commentaire = etat.commentaire(l);
   if (commentaire != null) b.write('<div><i>${_echapper(commentaire).replaceAll('\n', '<br>')}</i></div>');
   for (final (titre, lignes) in _groupesListe(etat, l)) {
-    b.write('<div><br><b>${_echapper(titre)}</b></div>');
+    b.write(titre.isEmpty ? '<div><br></div>' : '<div><br><b>${_echapper(titre)}</b></div>');
     for (final x in lignes) {
       b.write('<div>${x.quantite > 1 ? '${x.quantite} × ' : ''}${_echapper(x.nom)}'
           '${x.detail.isEmpty ? '' : ', ${_echapper(x.detail)}'}'

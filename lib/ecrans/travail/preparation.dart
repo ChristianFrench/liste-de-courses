@@ -42,6 +42,14 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   Liste? get liste => etat.liste(widget.listeId);
 
+  /// 20/12/2026 (Aristide) : à chaque ouverture de la préparation, les recettes choisies et les manquants des
+  /// dernières courses sont recalculés (à chaque affichage) et leurs bandeaux rouverts, pour ne rien manquer.
+  @override
+  void initState() {
+    super.initState();
+    Retractables.i.fixer(const ['preparer/recettes', 'preparer/manquants'], true);
+  }
+
   @override
   void dispose() {
     _defilement.dispose();

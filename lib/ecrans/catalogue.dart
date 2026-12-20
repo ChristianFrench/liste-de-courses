@@ -8,6 +8,8 @@ import '../donnees/import_texte.dart' show motsRecherche, normaliser, texteConti
 import '../donnees/sauvegarde.dart';
 import '../donnees/modele.dart';
 import '../donnees/univers.dart';
+import '../donnees/ordre_secteurs.dart';
+export '../donnees/ordre_secteurs.dart';
 import '../navigation.dart';
 import '../theme.dart';
 import 'corbeille.dart';
@@ -133,7 +135,7 @@ Future<bool> placerProduit(BuildContext context, Produit p) async {
 Future<void> deplacerProduit(BuildContext context, Produit p) async {
   final etat = Etat.instance;
   final actuel = etat.secteurCatalogue(p.id);
-  final rayons = [for (final r in _rayonsRanges(etat)) if (etat.secteursVisibles(r.id).isNotEmpty) r];
+  final rayons = [for (final r in rayonsRanges(etat)) if (etat.secteursVisibles(r.id).isNotEmpty) r];
   if (rayons.isEmpty) return;
   String univ(Rayon r) => universDuRayon(r.nom, etat.universRayons);
   final univers = <String>{for (final r in rayons) univ(r)}.toList();
@@ -881,7 +883,7 @@ class _EcranCatalogueState extends State<EcranCatalogue> {
         final perso = etat.produitsAjoutes.length;
         final parUnivers = <String, List<Rayon>>{
           for (final u in [...universDesRayons.keys, autresRayons])
-            if (_rayonsRanges(etat).where((x) => universDuRayon(x.nom, etat.universRayons) == u).toList() case final l when l.isNotEmpty) u: l,
+            if (rayonsRanges(etat).where((x) => universDuRayon(x.nom, etat.universRayons) == u).toList() case final l when l.isNotEmpty) u: l,
         };
         final plis = Retractables.i;
         final cles = [for (final e in parUnivers.entries) ...[_cleU(e.key), for (final x in e.value) _cleR(x)]];
@@ -1348,40 +1350,11 @@ class SigneAjoute extends StatelessWidget {
 
 // ------------------------------------------------------------ Rayons et secteurs ajoutés (26/10/2026)
 
-/// Rayons visibles, dans l'ordre choisi par le foyer (ceux qu'il n'a pas placés gardent leur ordre, à la suite).
-/// Les secteurs dans l'ordre où le catalogue les montre : univers, rayons (ordre du foyer), secteurs.
-List<String> secteursOrdreCatalogue(Etat etat) {
-  final ranges = _rayonsRanges(etat);
-  return [
-    for (final u in [...universDesRayons.keys, autresRayons])
-      for (final r in ranges)
-        if (universDuRayon(r.nom, etat.universRayons) == u)
-          for (final s in etat.secteursVisibles(r.id)) s.id,
-  ];
-}
-
-/// 18/12/2026 (Aristide) : le tri « alphabétique » de la préparation se fait sur les noms des rayons ; dans un
-/// rayon, ses secteurs dans l'ordre du catalogue. La présentation (bandeaux de secteur) ne change pas.
-/// 18/12/2026 (Aristide) : le tri A→Z de la préparation porte sur le nom du SECTEUR affiché (bandeau), tous rayons confondus.
-List<String> secteursOrdreAlphabetique(Etat etat) {
-  final secteurs = [for (final r in etat.rayonsVisibles) ...etat.secteursVisibles(r.id)]
-    ..sort((a, b) => normaliser(a.nom).compareTo(normaliser(b.nom)));
-  return [for (final s in secteurs) s.id];
-}
-
-List<Rayon> _rayonsRanges(Etat etat) {
-  final l = etat.rayonsVisibles;
-  if (etat.ordreRayons.isEmpty) return l;
-  final rang = {for (var i = 0; i < etat.ordreRayons.length; i++) etat.ordreRayons[i]: i};
-  final initial = {for (var i = 0; i < l.length; i++) l[i].nom: i};
-  return [...l]..sort((a, b) => (rang[a.nom] ?? 100000 + initial[a.nom]!).compareTo(rang[b.nom] ?? 100000 + initial[b.nom]!));
-}
-
 /// Déplacer les rayons au doigt : dans leur univers ou sous un autre.
 Future<void> _deplacerRayons(BuildContext context) async {
   final etat = Etat.instance;
   final groupes = <String, List<String>>{for (final u in [...universDesRayons.keys, autresRayons]) u: []};
-  for (final r in _rayonsRanges(etat)) {
+  for (final r in rayonsRanges(etat)) {
     groupes[universDuRayon(r.nom, etat.universRayons)]!.add(r.nom);
   }
   final res = await ordonnerParGroupes(context,
