@@ -233,6 +233,14 @@ void main() {
       expect(html, contains('<b>Emplettes · Magasin 1 · 9 articles</b>'));
       expect(html, contains('<div>3 × Pâtes <span style="color:#c62828">promo'), reason: 'quantité devant, promo en rouge');
       expect(html, isNot(contains('background')), reason: 'sobre (02/11/2026)');
+      // 20/12/2026 (Aristide) : la partie « Consignes » dans le corps du mail.
+      e.commenter(l, 'Pharmacie aussi');
+      expect(texteListe(e, l), contains('\nCONSIGNES\nPharmacie aussi\n'));
+      expect(texteListe(e, l), contains('\nLISTE\n'));
+      expect(htmlListe(e, l), contains('<b>CONSIGNES</b>'));
+      expect(htmlListe(e, l), contains('<i>Pharmacie aussi</i>'));
+      e.commenter(l, '');
+      expect(texteListe(e, l), isNot(contains('CONSIGNES')));
       final autre = e.membres.firstWhere((m) => m.id != e.moi.id);
       e.modifierEmail(autre, 'a@exemple.fr');
       e.modifierEmail(e.moi, 'moi@exemple.fr');
@@ -1411,13 +1419,13 @@ void main() {
       await _ciblesTactiles(tester);
       Etat.instance.commenter(Etat.instance.liste('l3')!, 'Pharmacie aussi');
       await _toucher(tester, find.text('Faire les courses').last);
-      // Le commentaire s'affiche à l'ouverture, en fenêtre simple
+      // 20/12/2026 (Aristide) : la consigne texte en haut, dans la partie « Consignes », repliable.
+      expect(find.byKey(const ValueKey('courses-partie-consignes')), findsOneWidget);
       expect(find.text('Pharmacie aussi'), findsOneWidget);
-      await _fermerVolet(tester);
+      await _toucher(tester, find.byKey(const ValueKey('courses-partie-consignes')));
       expect(find.text('Pharmacie aussi'), findsNothing);
-      await _toucher(tester, find.byTooltip('Commentaire'));
+      await _toucher(tester, find.byKey(const ValueKey('courses-partie-consignes')));
       expect(find.text('Pharmacie aussi'), findsOneWidget);
-      await _fermerVolet(tester);
       expect(find.text('Pause'), findsOneWidget);
       expect(Etat.instance.liste('l3')!.statut, StatutListe.enCours);
     });
