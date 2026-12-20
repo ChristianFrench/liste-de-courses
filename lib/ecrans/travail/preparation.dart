@@ -245,7 +245,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         ),
       );
 
-  /// 20/12/2026 (Aristide) : à la manière des recettes choisies, tous les articles manquants aux dernières courses
+  /// 20/12/2026 (Aristide) : à la manière des recettes choisies, les articles oubliés et manquants aux dernières courses
   /// dans le magasin de la liste, cochés s'ils sont déjà dans la liste en cours ; cocher en ajoute un (avec sa
   /// marque et sa quantité), décocher le retire de la liste.
   List<Widget> _manquants(Liste l) {
@@ -256,7 +256,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       BandeauRecettes(
         cle: 'preparer/manquants',
         cleBandeau: const ValueKey('manquants-dernieres-courses'),
-        titre: 'Manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
+        titre: 'Oubliés et manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
         icone: Icons.remove_shopping_cart_outlined,
         lignes: [
           for (final g in lignes)

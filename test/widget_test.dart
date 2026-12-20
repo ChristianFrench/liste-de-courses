@@ -989,14 +989,22 @@ void main() {
       final dans = {for (final g in l.lignes) g.produitId};
       final absent = etat.produitsVisibles.firstWhere((p) => !dans.contains(p.id) && etat.secteurDe(l.magasinId, p.id) != null);
       final deja = l.lignes.first.produitId;
+      final autres = etat.produitsVisibles.where((p) => !dans.contains(p.id) && p.id != absent.id).toList();
+      final inutile = autres[0], achete = autres[1];
       final passee = Liste(
           id: 'passee',
           magasinId: l.magasinId,
           statut: StatutListe.terminee,
           dateCreation: DateTime(2026, 12, 15),
-          lignes: [LigneListe(produitId: absent.id, quantite: 3), LigneListe(produitId: deja)]);
+          lignes: [
+            LigneListe(produitId: absent.id, quantite: 3),
+            LigneListe(produitId: deja),
+            LigneListe(produitId: inutile.id),
+            LigneListe(produitId: achete.id, cocheLe: DateTime(2026, 12, 15)),
+          ]);
       etat.listes.add(passee);
-      etat.manquants['passee'] = {absent.id, deja};
+      etat.manquants['passee'] = {absent.id};
+      etat.pasBesoin['passee'] = {inutile.id};
       await _accueil(tester);
       await _ouvrirListe(tester, etat.nomListe(l), 'Continuer la préparation');
       final rayons = {for (final g in l.lignes) if (etat.secteurDe(l.magasinId, g.produitId) case final s?) etat.rayon(s.rayonId)!.nom};
@@ -1005,10 +1013,12 @@ void main() {
       }
       final unSecteur = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!;
       expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsNothing, reason: 'pas de bandeau de secteur');
-      // Manquants : tous, cochés s'ils sont déjà dans la liste.
+      // Oubliés et manquants (pas les « pas besoin » ni les achetés), cochés s'ils sont déjà dans la liste.
       expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsOneWidget);
       expect(find.byKey(ValueKey('manquant-case-${absent.id}-vide')), findsOneWidget);
-      expect(find.byKey(ValueKey('manquant-case-$deja-cochee')), findsOneWidget);
+      expect(find.byKey(ValueKey('manquant-case-$deja-cochee')), findsOneWidget, reason: 'oublié déjà dans la liste');
+      expect(find.byKey(ValueKey('manquant-${inutile.id}')), findsNothing, reason: 'pas besoin');
+      expect(find.byKey(ValueKey('manquant-${achete.id}')), findsNothing, reason: 'acheté');
       await tester.tap(find.byKey(ValueKey('manquant-${absent.id}')));
       await tester.pumpAndSettle();
       expect(etat.ligne(l, absent.id)?.quantite, 3, reason: 'repris avec sa quantité');
