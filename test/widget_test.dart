@@ -1005,14 +1005,24 @@ void main() {
       }
       final unSecteur = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!;
       expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsNothing, reason: 'pas de bandeau de secteur');
-      // Manquants : seulement celui qui n'est pas déjà dans la liste.
+      // Manquants : tous, cochés s'ils sont déjà dans la liste.
       expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsOneWidget);
-      expect(find.byKey(ValueKey('manquant-${absent.id}')), findsOneWidget);
-      expect(find.byKey(ValueKey('manquant-$deja')), findsNothing);
+      expect(find.byKey(ValueKey('manquant-case-${absent.id}-vide')), findsOneWidget);
+      expect(find.byKey(ValueKey('manquant-case-$deja-cochee')), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('manquant-${absent.id}')));
       await tester.pumpAndSettle();
       expect(etat.ligne(l, absent.id)?.quantite, 3, reason: 'repris avec sa quantité');
-      expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsNothing);
+      expect(find.byKey(ValueKey('manquant-case-${absent.id}-cochee')), findsOneWidget);
+      // Autres produits du rayon.
+      final rayon = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!.rayonId;
+      final boutonRayon = find.byKey(ValueKey('autres-rayon-$rayon'));
+      if (boutonRayon.evaluate().isNotEmpty) {
+        await tester.ensureVisible(boutonRayon);
+        await tester.tap(boutonRayon);
+        await tester.pumpAndSettle();
+        expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('propose-')),
+            findsWidgets, reason: 'autres produits du rayon déployés');
+      }
       // Le bouton de l'en-tête repasse par secteur.
       await tester.tap(find.byKey(const ValueKey('bouton-presentation')));
       await tester.pumpAndSettle();

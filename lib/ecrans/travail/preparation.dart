@@ -209,9 +209,18 @@ class _EcranConstructionState extends State<EcranConstruction> {
         ...() {
           final nom = etat.rayon(r)?.nom ?? '';
           final image = etat.iconesListes ? (picto.cleMaisonRayon(nom) ?? picto.cleRayon(nom)) : null;
+          final cle = 'rayon-$r';
+          // 20/12/2026 (Aristide) : « Autres produits » aussi par rayon : les articles de tous ses secteurs.
           return sectionSecteur(image, 4, [
-            TitreGroupe(key: _bandeaux.putIfAbsent('rayon-$r', GlobalKey.new), nom: nom, pictoDebordant: image, pictoGauche: 4),
+            TitreGroupe(
+                key: _bandeaux.putIfAbsent(cle, GlobalKey.new),
+                nom: nom,
+                pictoDebordant: image,
+                pictoGauche: 4,
+                apres: _boutonAutresDe(cle, nom, () => _autresRayon(l, r))),
             for (final g in lignes[r]!) _ligne(l, g),
+            if (_proposes == cle)
+              for (final p in _autresRayon(l, r)) _ligneProposee(l, p),
           ]);
         }(),
       if (nonPlace case final x?)
@@ -236,8 +245,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
         ),
       );
 
-  /// 20/12/2026 (Aristide) : à la manière des recettes choisies, les articles manquants aux dernières courses
-  /// dans le magasin de la liste (pas ceux déjà dans la liste) ; cocher en ajoute un, avec sa marque et sa quantité.
+  /// 20/12/2026 (Aristide) : à la manière des recettes choisies, tous les articles manquants aux dernières courses
+  /// dans le magasin de la liste, cochés s'ils sont déjà dans la liste en cours ; cocher en ajoute un (avec sa
+  /// marque et sa quantité), décocher le retire de la liste.
   List<Widget> _manquants(Liste l) {
     final m = etat.manquantsDernieresCourses(l);
     if (m == null) return const [];
@@ -251,27 +261,37 @@ class _EcranConstructionState extends State<EcranConstruction> {
         lignes: [
           for (final g in lignes)
             if (etat.produit(g.produitId) case final p?)
-              InkWell(
-                key: ValueKey('manquant-${p.id}'),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  etat.reprendreManquant(l, g);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-                  child: Row(children: [
-                    Icon(Icons.check_box_outline_blank, size: 22, color: Charte.texteSecondaire),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                          [p.nom, if (etat.marque(g.marqueId)?.nom case final mq?) mq].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Charte.texte(16)),
-                    ),
-                  ]),
-                ),
-              ),
+              () {
+                final dans = etat.ligne(l, p.id) != null;
+                return InkWell(
+                  key: ValueKey('manquant-${p.id}'),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    if (dans) {
+                      etat.basculer(l, p.id);
+                    } else {
+                      etat.reprendreManquant(l, g);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    child: Row(children: [
+                      Icon(dans ? Icons.check_box : Icons.check_box_outline_blank,
+                          key: ValueKey('manquant-case-${p.id}-${dans ? 'cochee' : 'vide'}'),
+                          size: 22,
+                          color: dans ? Charte.cadre : Charte.texteSecondaire),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                            [p.nom, if (etat.marque(g.marqueId)?.nom case final mq?) mq].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Charte.texte(16)),
+                      ),
+                    ]),
+                  ),
+                );
+              }(),
         ],
       ),
     ];
@@ -422,18 +442,31 @@ class _EcranConstructionState extends State<EcranConstruction> {
   List<Produit> _autres(Liste l, Etape x) {
     final s = x.secteur;
     if (s == null) return const [];
-    return [for (final p in etat.produitsDuSecteur(s)) if (etat.ligne(l, p.id) == null) p]
-      ..sort((a, b) {
-        final u = b.nbUtilisations.compareTo(a.nbUtilisations);
-        return u != 0 ? u : normaliser(a.nom).compareTo(normaliser(b.nom));
-      });
+    return _rangerAutres([for (final p in etat.produitsDuSecteur(s)) if (etat.ligne(l, p.id) == null) p]);
   }
 
+  /// Articles du rayon (tous ses secteurs) qui ne sont pas dans la liste, même ordre que par secteur.
+  List<Produit> _autresRayon(Liste l, String rayonId) {
+    final vus = <String>{};
+    return _rangerAutres([
+      for (final s in etat.secteursVisibles(rayonId))
+        for (final p in etat.produitsDuSecteur(s))
+          if (etat.ligne(l, p.id) == null && vus.add(p.id)) p
+    ]);
+  }
+
+  List<Produit> _rangerAutres(List<Produit> res) => res
+    ..sort((a, b) {
+      final u = b.nbUtilisations.compareTo(a.nbUtilisations);
+      return u != 0 ? u : normaliser(a.nom).compareTo(normaliser(b.nom));
+    });
+
   /// Bouton « Autres produits » du bandeau : un toucher déploie les articles non commandés, un autre les replie.
-  Widget? _boutonAutres(Liste l, Etape x) {
-    if (x.nonPlace) return null;
-    final ouvert = _proposes == x.id;
-    if (!ouvert && _autres(l, x).isEmpty) return null;
+  Widget? _boutonAutres(Liste l, Etape x) => x.nonPlace ? null : _boutonAutresDe(x.id, x.nom, () => _autres(l, x));
+
+  Widget? _boutonAutresDe(String id, String nomGroupe, List<Produit> Function() autres) {
+    final ouvert = _proposes == id;
+    if (!ouvert && autres().isEmpty) return null;
     // 17/11/2026 (Aristide) : le bouton occupe toute la hauteur du bandeau sans la changer : il prend dans la
     // rangée la place du texte du titre et déborde sur les marges haute et basse (4 + 4) du bandeau.
     final titre = TextPainter(
@@ -460,19 +493,19 @@ class _EcranConstructionState extends State<EcranConstruction> {
         maxHeight: bande,
         child: Semantics(
           button: true,
-          label: ouvert ? 'Replier les autres produits de ${x.nom}' : 'Autres produits de ${x.nom}',
+          label: ouvert ? 'Replier les autres produits de $nomGroupe' : 'Autres produits de $nomGroupe',
           child: Material(
             color: ouvert ? Charte.cadre : Charte.blanc,
             shape: StadiumBorder(side: BorderSide(color: Charte.cadre, width: 1.5)),
             child: InkWell(
-              key: ValueKey('autres-${x.id}'),
+              key: ValueKey('autres-$id'),
               customBorder: const StadiumBorder(),
               onTap: () {
-                setState(() => _proposes = ouvert ? null : x.id);
+                setState(() => _proposes = ouvert ? null : id);
                 // 13/11/2026 (Aristide) : le secteur déployé vient en haut de l'écran.
                 if (!ouvert) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    final c = _bandeaux[x.id]?.currentContext;
+                    final c = _bandeaux[id]?.currentContext;
                     if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 250));
                   });
                 }

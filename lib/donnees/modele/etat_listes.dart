@@ -535,13 +535,13 @@ extension EtatListes on Etat {
   }
 
   /// 20/12/2026 (Aristide) : les articles signalés manquants aux dernières courses terminées dans le magasin de
-  /// la liste, sauf ceux qu'elle contient déjà (proposés à cocher en haut de la préparation).
+  /// la liste, tous, y compris ceux qu'elle contient déjà (cochés en haut de la préparation).
   (Liste, List<LigneListe>)? manquantsDernieresCourses(Liste l) {
     final derniere = dernieresCourses(l.magasinId, nombre: 2).where((c) => c.id != l.id).firstOrNull;
     if (derniere == null) return null;
     final lignes = [
       for (final g in derniere.lignes)
-        if (manquant(derniere, g.produitId) && ligne(l, g.produitId) == null && produit(g.produitId) != null) g
+        if (manquant(derniere, g.produitId) && produit(g.produitId) != null) g
     ];
     return lignes.isEmpty ? null : (derniere, lignes);
   }
