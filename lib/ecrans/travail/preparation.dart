@@ -258,6 +258,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         cleBandeau: const ValueKey('manquants-dernieres-courses'),
         titre: 'Oubliés et manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
         icone: Icons.remove_shopping_cart_outlined,
+        image: imageCritere('articles-manquants', 40), // icône d'Aristide (20/12/2026)
         lignes: [
           for (final g in lignes)
             if (etat.produit(g.produitId) case final p?)
@@ -1076,12 +1077,13 @@ Future<(bool, String?)> cocherIngredientsRecette(BuildContext context, Liste l, 
 /// Bandeau pliable « Recettes choisies » (21/11/2026, Aristide), en tête de la préparation et des courses.
 class BandeauRecettes extends StatelessWidget {
   const BandeauRecettes(
-      {super.key, required this.cle, required this.lignes, this.nombre, this.titre, this.icone, this.cleBandeau});
+      {super.key, required this.cle, required this.lignes, this.nombre, this.titre, this.icone, this.image, this.cleBandeau});
   final String cle;
 
   /// Autre usage du même bandeau (20/12/2026) : les manquants des dernières courses.
   final String? titre;
   final IconData? icone;
+  final Widget? image;
   final Key? cleBandeau;
   final int? nombre;
   final List<Widget> lignes;
@@ -1096,7 +1098,7 @@ class BandeauRecettes extends StatelessWidget {
               key: cleBandeau ?? const ValueKey('recettes-choisies'),
               nom: titre ?? 'Recettes choisies',
               icone: icone ?? Icons.menu_book_outlined,
-              signeImage: titre == null ? imageCritere('recettes-choisies', 40) : null,
+              signeImage: image ?? (titre == null ? imageCritere('recettes-choisies', 40) : null),
               nombre: nombre ?? lignes.length,
               ouvert: ouvert,
               onTap: () => Retractables.i.basculer(cle),
