@@ -45,6 +45,8 @@ void _donnees() {
   e.enregistrementActif = false;
   EcranConstruction.promoApresRecherche = false; // le volet « Promo » est essayé à part
   e.lire(jsonDecode(File('assets/donnees_maquette.json').readAsStringSync()) as Map<String, dynamic>);
+  // Les anciens essais regardent les bandeaux de secteur (présentation par rayon essayée à part, 20/12/2026).
+  e.presentationPreparation = 'secteur';
   Nav.i.reinitialiser();
   BarreOnglets.masquageAuDefilement = false; // la barre reste en place (essai à part)
   BarreOnglets.visible.value = true;
@@ -969,6 +971,45 @@ void main() {
       await _toucher(tester, find.text('Annuler').last);
       expect(find.byKey(const ValueKey('filtre-recettes')), findsOneWidget);
       expect(find.byKey(const ValueKey('recette-Accras de morue')), findsOneWidget);
+    });
+
+    testWidgets('préparation par rayon (20/12/2026) : un bandeau par rayon, bouton de l\'en-tête ; manquants des dernières courses', (tester) async {
+      final etat = Etat.instance;
+      final l = etat.liste('l1')!;
+      etat.presentationPreparation = 'rayon';
+      // Dernières courses terminées dans le même magasin, avec un article manquant absent de la liste.
+      final dans = {for (final g in l.lignes) g.produitId};
+      final absent = etat.produitsVisibles.firstWhere((p) => !dans.contains(p.id) && etat.secteurDe(l.magasinId, p.id) != null);
+      final deja = l.lignes.first.produitId;
+      final passee = Liste(
+          id: 'passee',
+          magasinId: l.magasinId,
+          statut: StatutListe.terminee,
+          dateCreation: DateTime(2026, 12, 15),
+          lignes: [LigneListe(produitId: absent.id, quantite: 3), LigneListe(produitId: deja)]);
+      etat.listes.add(passee);
+      etat.manquants['passee'] = {absent.id, deja};
+      await _accueil(tester);
+      await _ouvrirListe(tester, etat.nomListe(l), 'Continuer la préparation');
+      final rayons = {for (final g in l.lignes) if (etat.secteurDe(l.magasinId, g.produitId) case final s?) etat.rayon(s.rayonId)!.nom};
+      for (final r in rayons) {
+        expect(find.widgetWithText(TitreGroupe, r), findsWidgets, reason: 'bandeau du rayon $r');
+      }
+      final unSecteur = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!;
+      expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsNothing, reason: 'pas de bandeau de secteur');
+      // Manquants : seulement celui qui n'est pas déjà dans la liste.
+      expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsOneWidget);
+      expect(find.byKey(ValueKey('manquant-${absent.id}')), findsOneWidget);
+      expect(find.byKey(ValueKey('manquant-$deja')), findsNothing);
+      await tester.tap(find.byKey(ValueKey('manquant-${absent.id}')));
+      await tester.pumpAndSettle();
+      expect(etat.ligne(l, absent.id)?.quantite, 3, reason: 'repris avec sa quantité');
+      expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsNothing);
+      // Le bouton de l'en-tête repasse par secteur.
+      await tester.tap(find.byKey(const ValueKey('bouton-presentation')));
+      await tester.pumpAndSettle();
+      expect(etat.presentationPreparation, 'secteur');
+      expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsWidgets);
     });
 
     testWidgets('préparation : « Autres produits » du secteur, habituels d\'abord, cocher les ajoute', (tester) async {

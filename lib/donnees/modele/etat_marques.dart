@@ -328,6 +328,11 @@ extension EtatMarques on Etat {
     modifie();
   }
 
+  void choisirPresentationPreparation(String p) {
+    presentationPreparation = p == 'secteur' ? 'secteur' : 'rayon';
+    modifie();
+  }
+
   void choisirDebordIcones(String d) {
     debordIcones = d;
     taillePictoListes = Etat.tailleDebord(d);

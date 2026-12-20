@@ -96,6 +96,26 @@ extension EtatListes on Etat {
     if (ligne(l, produitId) == null) basculer(l, produitId);
   }
 
+  /// Un manquant des dernières courses repris dans la liste (20/12/2026), avec sa marque, son packaging, sa quantité.
+  void reprendreManquant(Liste l, LigneListe g) {
+    if (ligne(l, g.produitId) != null) return;
+    _enLot = true;
+    try {
+      ajouterLigne(l, g.produitId);
+    } finally {
+      _enLot = false;
+    }
+    final n = ligne(l, g.produitId);
+    if (n != null) {
+      n.marqueId = g.marqueId;
+      n.packagingId = g.packagingId;
+      n.quantite = g.quantite;
+    }
+    _modifieEnAttente = false;
+    _toucheConstruction(l);
+    modifie();
+  }
+
   void quantite(Liste l, String produitId, int q) {
     final g = ligne(l, produitId);
     if (g == null) return;
@@ -512,6 +532,18 @@ extension EtatListes on Etat {
     final res = listes.where((l) => l.magasinId == magasinId && l.statut == StatutListe.terminee && l.lignes.isNotEmpty).toList()
       ..sort((a, b) => date(b).compareTo(date(a)));
     return res.take(nombre).toList();
+  }
+
+  /// 20/12/2026 (Aristide) : les articles signalés manquants aux dernières courses terminées dans le magasin de
+  /// la liste, sauf ceux qu'elle contient déjà (proposés à cocher en haut de la préparation).
+  (Liste, List<LigneListe>)? manquantsDernieresCourses(Liste l) {
+    final derniere = dernieresCourses(l.magasinId, nombre: 2).where((c) => c.id != l.id).firstOrNull;
+    if (derniere == null) return null;
+    final lignes = [
+      for (final g in derniere.lignes)
+        if (manquant(derniere, g.produitId) && ligne(l, g.produitId) == null && produit(g.produitId) != null) g
+    ];
+    return lignes.isEmpty ? null : (derniere, lignes);
   }
 
   DateTime dateCourses(Liste l) => course(l.id)?.dateCourses ?? l.modifieeLe ?? l.dateCreation;

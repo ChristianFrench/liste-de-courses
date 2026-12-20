@@ -19,6 +19,11 @@ class EcranConstruction extends StatefulWidget {
   static bool get alphabetique => Etat.instance.triPreparation == 'alpha';
   static set alphabetique(bool a) => Etat.instance.choisirTriPreparation(a ? 'alpha' : 'rayon');
 
+  /// 20/12/2026 (Aristide) : les articles regroupés par rayon (par défaut, un bandeau par rayon) ou par secteur ;
+  /// bouton de l'en-tête et Gérer › Paramètres › Apparence. Le tri A→Z porte alors sur le nom du rayon.
+  static bool get parRayon => Etat.instance.presentationPreparation == 'rayon';
+  static set parRayon(bool r) => Etat.instance.choisirPresentationPreparation(r ? 'rayon' : 'secteur');
+
   @override
   State<EcranConstruction> createState() => _EcranConstructionState();
 }
@@ -83,10 +88,12 @@ class _EcranConstructionState extends State<EcranConstruction> {
                         onTap: () => _recette(l),
                       ),
                     ),
+                    _boutonPresentation(),
                     _boutonAlphabetique(),
                     boutonLoupe(() => setState(() {})),
                   ])
-                : Row(mainAxisSize: MainAxisSize.min, children: [_boutonAlphabetique(), boutonLoupe(() => setState(() {}))]),
+                : Row(mainAxisSize: MainAxisSize.min,
+                    children: [_boutonPresentation(), _boutonAlphabetique(), boutonLoupe(() => setState(() {}))]),
             actions: [
               ActionLigne(Icons.event_outlined, 'Changer le magasin ou la date', () => changerMagasinEtDate(context, l)),
               ActionLigne(Icons.mail_outline, 'Envoyer par mail', () async {
@@ -118,7 +125,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
             Container(height: 1, color: Charte.separateurZone),
             // 17/12/2026 (Aristide) : les recettes choisies restent en haut, hors de la liste qui défile, même après
             // le choix de leurs ingrédients (l'écran descend alors sur le premier ingrédient ajouté).
-            zoneRecettes(context, _recettesChoisies(l)),
+            zoneRecettes(context, [..._recettesChoisies(l), ..._manquants(l)]),
           ],
           corps: l.lignes.isEmpty
               ? ListView(children: [
@@ -135,7 +142,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
                   padding: const EdgeInsets.only(bottom: 16),
                   children: simple
                       ? [for (final g in l.lignes) _ligne(l, g)]
-                      : [
+                      : EcranConstruction.parRayon
+                          ? _parRayon(l)
+                          : [
                           // 12/11/2026 (Aristide) : en préparation, les secteurs dans l'ordre du catalogue (univers,
                           // rayons, secteurs), pas dans celui du parcours, qui ne sert qu'aux courses.
                           for (final x in etat.etapes(l, null,
@@ -167,12 +176,105 @@ class _EcranConstructionState extends State<EcranConstruction> {
     );
   }
 
+  /// Présentation par rayon (20/12/2026) : un bandeau par rayon (ordre du catalogue, ou nom du rayon avec A→Z),
+  /// ses articles dessous dans l'ordre de ses secteurs ; les articles non placés à la fin, comme par secteur.
+  List<Widget> _parRayon(Liste l) {
+    final etapes = etat.etapes(l, null, ordreBase: secteursOrdreCatalogue(etat));
+    final ordre = <String>[];
+    final lignes = <String, List<LigneListe>>{};
+    Etape? nonPlace;
+    for (final x in etapes) {
+      final r = x.secteur?.rayonId;
+      if (r == null) {
+        nonPlace = x;
+        continue;
+      }
+      if (!lignes.containsKey(r)) ordre.add(r);
+      (lignes[r] ??= []).addAll(x.lignes);
+    }
+    if (EcranConstruction.alphabetique) {
+      String nom(String id) => normaliser(etat.rayon(id)?.nom ?? '');
+      ordre.sort((a, b) => nom(a).compareTo(nom(b)));
+    }
+    return [
+      for (final r in ordre)
+        ...() {
+          final nom = etat.rayon(r)?.nom ?? '';
+          final image = etat.iconesListes ? (picto.cleMaisonRayon(nom) ?? picto.cleRayon(nom)) : null;
+          return sectionSecteur(image, 4, [
+            TitreGroupe(key: _bandeaux.putIfAbsent('rayon-$r', GlobalKey.new), nom: nom, pictoDebordant: image, pictoGauche: 4),
+            for (final g in lignes[r]!) _ligne(l, g),
+          ]);
+        }(),
+      if (nonPlace case final x?)
+        TitreGroupe(
+          key: _bandeaux.putIfAbsent(x.id, GlobalKey.new),
+          nom: x.nom,
+          nonPlace: true,
+          onTap: () => placerNonPlaces(context, [for (final g in x.lignes) if (etat.produit(g.produitId) case final p?) p], liste: l),
+        ),
+      if (nonPlace case final x?)
+        for (final g in x.lignes) _ligne(l, g),
+    ];
+  }
+
+  Widget _boutonPresentation() => KeyedSubtree(
+        key: const ValueKey('bouton-presentation'),
+        child: BoutonBasculeIcone(
+          actif: !EcranConstruction.parRayon,
+          icone: Icons.view_list_outlined,
+          libelle: EcranConstruction.parRayon ? 'Présenter par secteur' : 'Présenter par rayon',
+          onTap: () => setState(() => EcranConstruction.parRayon = !EcranConstruction.parRayon),
+        ),
+      );
+
+  /// 20/12/2026 (Aristide) : à la manière des recettes choisies, les articles manquants aux dernières courses
+  /// dans le magasin de la liste (pas ceux déjà dans la liste) ; cocher en ajoute un, avec sa marque et sa quantité.
+  List<Widget> _manquants(Liste l) {
+    final m = etat.manquantsDernieresCourses(l);
+    if (m == null) return const [];
+    final (derniere, lignes) = m;
+    return [
+      BandeauRecettes(
+        cle: 'preparer/manquants',
+        cleBandeau: const ValueKey('manquants-dernieres-courses'),
+        titre: 'Manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
+        icone: Icons.remove_shopping_cart_outlined,
+        lignes: [
+          for (final g in lignes)
+            if (etat.produit(g.produitId) case final p?)
+              InkWell(
+                key: ValueKey('manquant-${p.id}'),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  etat.reprendreManquant(l, g);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                  child: Row(children: [
+                    Icon(Icons.check_box_outline_blank, size: 22, color: Charte.texteSecondaire),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                          [p.nom, if (etat.marque(g.marqueId)?.nom case final mq?) mq].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Charte.texte(16)),
+                    ),
+                  ]),
+                ),
+              ),
+        ],
+      ),
+    ];
+  }
+
   Widget _boutonAlphabetique() => KeyedSubtree(
         key: const ValueKey('bouton-alphabetique'),
         child: BoutonBasculeIcone(
           actif: EcranConstruction.alphabetique,
           icone: Icons.sort_by_alpha,
-          libelle: EcranConstruction.alphabetique ? 'Secteurs dans l\'ordre du catalogue' : 'Secteurs par ordre alphabétique',
+          libelle: EcranConstruction.alphabetique ? 'Ordre du catalogue' : 'Par ordre alphabétique',
           onTap: () => setState(() => EcranConstruction.alphabetique = !EcranConstruction.alphabetique),
         ),
       );
@@ -932,8 +1034,14 @@ Future<(bool, String?)> cocherIngredientsRecette(BuildContext context, Liste l, 
 
 /// Bandeau pliable « Recettes choisies » (21/11/2026, Aristide), en tête de la préparation et des courses.
 class BandeauRecettes extends StatelessWidget {
-  const BandeauRecettes({super.key, required this.cle, required this.lignes, this.nombre});
+  const BandeauRecettes(
+      {super.key, required this.cle, required this.lignes, this.nombre, this.titre, this.icone, this.cleBandeau});
   final String cle;
+
+  /// Autre usage du même bandeau (20/12/2026) : les manquants des dernières courses.
+  final String? titre;
+  final IconData? icone;
+  final Key? cleBandeau;
   final int? nombre;
   final List<Widget> lignes;
 
@@ -944,10 +1052,10 @@ class BandeauRecettes extends StatelessWidget {
           final ouvert = Retractables.i.ouvert(cle);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             TitreGroupe(
-              key: const ValueKey('recettes-choisies'),
-              nom: 'Recettes choisies',
-              icone: Icons.menu_book_outlined,
-              signeImage: imageCritere('recettes-choisies', 40),
+              key: cleBandeau ?? const ValueKey('recettes-choisies'),
+              nom: titre ?? 'Recettes choisies',
+              icone: icone ?? Icons.menu_book_outlined,
+              signeImage: titre == null ? imageCritere('recettes-choisies', 40) : null,
               nombre: nombre ?? lignes.length,
               ouvert: ouvert,
               onTap: () => Retractables.i.basculer(cle),

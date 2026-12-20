@@ -355,6 +355,7 @@ extension EtatChargement on Etat {
             if (debordIcones != 'normal') 'debordIcones': debordIcones,
             if (zoomListes != 0) 'zoomListes': zoomListes,
             if (triPreparation != 'rayon') 'triPreparation': triPreparation,
+            if (presentationPreparation != 'rayon') 'presentationPreparation': presentationPreparation,
             if (saisonFond != 'auto') 'saisonFond': saisonFond,
             if (formatsAppliques) 'formats': 1,
             if (lotsCompletes) 'lots': 1,

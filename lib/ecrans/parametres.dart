@@ -213,11 +213,19 @@ class EcranApparence extends _EcranVivant {
                   choix: {for (var i = 0; i < Loupe.paliers.length; i++) i: Loupe.nom(i)},
                   onChange: etat.choisirZoomListes,
                 ),
+                // 20/12/2026 (Aristide) : préparation par rayon (par défaut) ou par secteur.
+                ChoixDeroulant<String>(
+                  key: const ValueKey('presentation-preparation'),
+                  libelle: 'Présentation en préparation',
+                  valeur: etat.presentationPreparation,
+                  choix: const {'rayon': 'Par rayon', 'secteur': 'Par secteur'},
+                  onChange: etat.choisirPresentationPreparation,
+                ),
                 ChoixDeroulant<String>(
                   key: const ValueKey('tri-preparation'),
                   libelle: 'Tri en préparation',
                   valeur: etat.triPreparation,
-                  choix: const {'rayon': 'Secteurs dans l\'ordre du catalogue', 'alpha': 'Secteurs par ordre alphabétique'},
+                  choix: const {'rayon': 'Ordre du catalogue', 'alpha': 'Ordre alphabétique'},
                   onChange: etat.choisirTriPreparation,
                 ),
               ]),

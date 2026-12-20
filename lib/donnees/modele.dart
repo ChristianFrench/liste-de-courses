@@ -259,6 +259,10 @@ class Etat extends ChangeNotifier {
   /// Tri de la liste en préparation : 'rayon' ou 'alpha' (17/12/2026) ; propre à l'appareil.
   String triPreparation = 'rayon';
 
+  /// 20/12/2026 (Aristide) : préparation présentée par rayon (par défaut, articles regroupés sous le rayon)
+  /// ou par secteur.
+  String presentationPreparation = 'rayon';
+
   /// Photo de fond des bandeaux (09/11/2026, Aristide) : 'auto' (selon la saison du jour), 'printemps', 'ete',
   /// 'automne' ou 'hiver'.
   String saisonFond = 'auto';
@@ -572,6 +576,7 @@ class Etat extends ChangeNotifier {
     debordIcones = options?['debordIcones'] as String? ?? 'normal';
     zoomListes = (options?['zoomListes'] as num? ?? 0).toInt().clamp(0, 2);
     triPreparation = options?['triPreparation'] == 'alpha' ? 'alpha' : 'rayon';
+    presentationPreparation = options?['presentationPreparation'] == 'secteur' ? 'secteur' : 'rayon';
     saisonFond = options?['saisonFond'] as String? ?? 'auto';
     fondChange.value = saisonFond;
     taillePictoListes = tailleDebord(debordIcones);
