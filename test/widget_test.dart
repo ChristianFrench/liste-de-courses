@@ -107,7 +107,7 @@ Future<void> _toucher(WidgetTester tester, Finder f) async {
   if (f.evaluate().isEmpty) {
     // Élément pas encore construit : faire défiler la liste verticale jusqu'à lui
     await tester.scrollUntilVisible(f, 150,
-        scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
+        scrollable: _zonePrincipale());
   }
   await tester.ensureVisible(f);
   await tester.pumpAndSettle();
@@ -119,8 +119,18 @@ Future<void> _toucher(WidgetTester tester, Finder f) async {
 
 Future<void> _voir(WidgetTester tester, Finder f) async {
   if (f.evaluate().isNotEmpty) return;
-  await tester.scrollUntilVisible(f, 150,
-      scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
+  await tester.scrollUntilVisible(f, 150, scrollable: _zonePrincipale());
+}
+
+/// La plus haute zone qui défile (20/12/2026 : la préparation a aussi la zone des consignes, au-dessus).
+Finder _zonePrincipale() {
+  final zones = find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical);
+  final hauteurs = [for (final e in zones.evaluate()) (e.findRenderObject() as RenderBox?)?.size.height ?? 0];
+  var i = 0;
+  for (var j = 1; j < hauteurs.length; j++) {
+    if (hauteurs[j] > hauteurs[i]) i = j;
+  }
+  return zones.at(i);
 }
 
 Finder _onglet(String libelle) => find.descendant(of: find.byType(BarreOnglets), matching: find.text(libelle));
@@ -724,7 +734,10 @@ void main() {
       expect(find.text('Frais'), findsNothing, reason: 'pas de rayons');
       expect(find.byKey(const ValueKey('mode-preparation')), findsNothing);
       expect(find.text('Aperçu'), findsNothing);
-      expect(find.byType(LigneArticle), findsNWidgets(l.lignes.length));
+      // 20/12/2026 : sous les parties « Consignes » et « Liste », les premières lignes sont visibles.
+      expect(find.byType(LigneArticle), findsAtLeastNWidgets(l.lignes.length - 2));
+      expect(find.byKey(const ValueKey('partie-consignes')), findsOneWidget);
+      expect(find.byKey(const ValueKey('partie-liste')), findsOneWidget);
       await _ciblesTactiles(tester);
 
       // 5 : − N + sur la ligne ; à 0 l'article est retiré, « Annuler » le remet
@@ -1008,9 +1021,9 @@ void main() {
       await _accueil(tester);
       await _ouvrirListe(tester, etat.nomListe(l), 'Continuer la préparation');
       final rayons = {for (final g in l.lignes) if (etat.secteurDe(l.magasinId, g.produitId) case final s?) etat.rayon(s.rayonId)!.nom};
-      for (final r in rayons) {
-        expect(find.widgetWithText(TitreGroupe, r), findsWidgets, reason: 'bandeau du rayon $r');
-      }
+      final premier = etat.rayon(etat.secteurDe(l.magasinId, l.lignes.first.produitId)!.rayonId)!.nom;
+      expect(rayons, contains(premier));
+      expect(find.widgetWithText(TitreGroupe, premier), findsWidgets, reason: 'bandeau du rayon $premier');
       final unSecteur = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!;
       expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsNothing, reason: 'pas de bandeau de secteur');
       // Oubliés et manquants (pas les « pas besoin » ni les achetés), cochés s'ils sont déjà dans la liste.
@@ -1063,7 +1076,8 @@ void main() {
       // 17/11/2026 (Aristide) : le bouton ne change pas la hauteur des bandeaux de secteur.
       final hauteurs = {
         for (final e in find.byType(TitreGroupe).evaluate())
-          if (e.findRenderObject() case final RenderBox b) b.size.height.round()
+          if (!(e.widget as TitreGroupe).grand) // pas les titres des parties (20/12/2026)
+            if (e.findRenderObject() case final RenderBox b) b.size.height.round()
       };
       expect(hauteurs.length, 1, reason: 'bandeaux de hauteurs $hauteurs');
       expect(tester.getSize(bouton).height.round(), hauteurs.single, reason: 'le bouton a la hauteur du bandeau');
@@ -1145,7 +1159,7 @@ void main() {
       expect(find.textContaining('Truc mystère', findRichText: true).hitTestable(), findsOneWidget);
       if (find.text('Non placé').evaluate().isEmpty) {
         await tester.scrollUntilVisible(find.text('Non placé'), -150,
-            scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
+            scrollable: _zonePrincipale());
       }
       expect(find.text('Non placé'), findsOneWidget);
       // Toucher le bandeau : choisir l'article, puis son rayon et son secteur
@@ -1157,8 +1171,7 @@ void main() {
       expect(truc.nom, 'Truc connu', reason: 'le libellé se corrige en le plaçant');
       // Une fois placé, le produit ajouté reste modifiable par l'appui long sur sa ligne
       if (find.byKey(ValueKey('condense-${truc.id}')).evaluate().isEmpty) {
-        await tester.scrollUntilVisible(find.byKey(ValueKey('condense-${truc.id}')), -150,
-            scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
+        await tester.scrollUntilVisible(find.byKey(ValueKey('condense-${truc.id}')), -150, scrollable: _zonePrincipale());
       }
       await tester.longPress(find.byKey(ValueKey('condense-${truc.id}')));
       await tester.pumpAndSettle();

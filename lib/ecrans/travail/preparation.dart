@@ -47,7 +47,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   @override
   void initState() {
     super.initState();
-    Retractables.i.fixer(const ['preparer/recettes', 'preparer/manquants'], true);
+    Retractables.i.fixer(const ['preparer/consignes', 'preparer/liste', 'preparer/recettes', 'preparer/manquants'], true);
   }
 
   @override
@@ -133,9 +133,16 @@ class _EcranConstructionState extends State<EcranConstruction> {
             Container(height: 1, color: Charte.separateurZone),
             // 17/12/2026 (Aristide) : les recettes choisies restent en haut, hors de la liste qui défile, même après
             // le choix de leurs ingrédients (l'écran descend alors sur le premier ingrédient ajouté).
-            zoneRecettes(context, [..._recettesChoisies(l), ..._manquants(l)]),
+            // 20/12/2026 (Aristide) : deux parties repliables, de couleurs différentes : « Consignes » (consigne
+            // libre, recettes choisies, oubliés et manquants), puis « Liste » (les articles).
+            _titrePartie('consignes', 'Consignes', Icons.assignment_outlined, fond: Charte.orange),
+            if (Retractables.i.ouvert('preparer/consignes'))
+              zoneRecettes(context, [_consigneLibre(l), ..._recettesChoisies(l), ..._manquants(l)]),
+            _titrePartie('liste', 'Liste', Icons.shopping_cart_outlined, fond: Charte.palette.accentFonce, nombre: l.lignes.length),
           ],
-          corps: l.lignes.isEmpty
+          corps: !Retractables.i.ouvert('preparer/liste')
+              ? const SizedBox.shrink()
+              : l.lignes.isEmpty
               ? ListView(children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
@@ -235,6 +242,43 @@ class _EcranConstructionState extends State<EcranConstruction> {
     ];
   }
 
+  /// Titre d'une des deux parties de la préparation (20/12/2026) : bandeau plein de sa couleur, chevron.
+  Widget _titrePartie(String cle, String nom, IconData icone, {required Color fond, int? nombre}) => TitreGroupe(
+        key: ValueKey('partie-$cle'),
+        nom: nom,
+        grand: true,
+        icone: icone,
+        tailleSigne: 30,
+        fond: fond,
+        nombre: nombre,
+        ouvert: Retractables.i.ouvert('preparer/$cle'),
+        onTap: () => setState(() => Retractables.i.basculer('preparer/$cle')),
+      );
+
+  /// La consigne libre de la liste, pour celui qui fait les courses (aussi dans « Liste prête »).
+  Widget _consigneLibre(Liste l) {
+    final texte = etat.commentaire(l);
+    return InkWell(
+      key: const ValueKey('consigne-libre'),
+      onTap: () async {
+        final t = await demanderTexte(context,
+            titre: 'Consigne', libelle: 'Consigne pour les courses', initial: texte ?? '', cleChamp: const ValueKey('champ-consigne'));
+        if (t != null) etat.commenter(l, t);
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+        child: Row(children: [
+          Icone(Icons.edit_note, size: 24, color: Charte.orange),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(texte ?? 'Ajouter une consigne', maxLines: 3, overflow: TextOverflow.ellipsis,
+                style: texte == null ? Charte.texte(16, couleur: Charte.texteSecondaire) : Charte.texte(16)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _boutonPresentation() => KeyedSubtree(
         key: const ValueKey('bouton-presentation'),
         child: BoutonBasculeIcone(
@@ -256,7 +300,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       BandeauRecettes(
         cle: 'preparer/manquants',
         cleBandeau: const ValueKey('manquants-dernieres-courses'),
-        titre: 'Oubliés et manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
+        titre: 'Oubliés et manquants du ${jjmm(etat.dateCourses(derniere))}',
         icone: Icons.remove_shopping_cart_outlined,
         image: imageCritere('articles-manquants', 40), // icône d'Aristide (20/12/2026)
         lignes: [
