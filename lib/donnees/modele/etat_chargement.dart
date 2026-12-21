@@ -322,6 +322,7 @@ extension EtatChargement on Etat {
             if (manquants.isNotEmpty) 'manquants': {for (final e in manquants.entries) e.key: e.value.toList()},
             if (pasBesoin.isNotEmpty) 'pasBesoin': {for (final e in pasBesoin.entries) e.key: e.value.toList()},
             if (simples.isNotEmpty) 'simples': simples.toList(),
+            if (nomsAvecMagasin.isNotEmpty) 'nomsAvecMagasin': nomsAvecMagasin.toList(),
             if (datesPrevues.isNotEmpty) 'datesPrevues': datesPrevues,
             if (libellesTickets.isNotEmpty) 'libellesTickets': libellesTickets,
             if (ticketsImage.isNotEmpty) 'ticketsImage': ticketsImage.toList(),

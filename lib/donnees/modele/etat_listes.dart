@@ -477,7 +477,9 @@ extension EtatListes on Etat {
     return (c.nom != null && c.nom!.isNotEmpty) ? c.nom! : nomParDefaut(c.magasinId, c.dateCourses);
   }
 
-  String nomListe(Liste l) => (l.nom != null && l.nom!.isNotEmpty) ? l.nom! : nomParDefaut(l.magasinId, l.dateCreation);
+  String nomListe(Liste l) => (l.nom != null && l.nom!.isNotEmpty)
+      ? (nomsAvecMagasin.contains(l.id) ? '${l.nom!} · ${nomParDefaut(l.magasinId, l.dateCreation)}' : l.nom!)
+      : nomParDefaut(l.magasinId, l.dateCreation);
   /// Magasin, date et heure : deux listes créées n'ont pas le même nom.
   /// (Sans heure connue, comme dans les données de démonstration, la date seule.)
   String nomParDefaut(String magasinId, DateTime d) => '${magasin(magasinId)?.nom ?? 'Liste'} du ${jjmmaaaa(d)}'
@@ -496,8 +498,15 @@ extension EtatListes on Etat {
   bool nomPris(String nom, {Liste? sauf}) => listes.any((l) =>
       l != sauf && l.statut != StatutListe.terminee && nomListe(l).trim().toLowerCase() == nom.trim().toLowerCase());
 
-  void renommerListe(Liste l, String nom) {
+  /// [avecMagasin] : le nom libre est suivi du magasin et de la date (21/12/2026) ; sans nom libre, le nom est
+  /// le magasin et la date.
+  void renommerListe(Liste l, String nom, {bool avecMagasin = false}) {
     l.nom = nom.trim().isEmpty ? null : nom.trim();
+    if (avecMagasin && l.nom != null) {
+      nomsAvecMagasin.add(l.id);
+    } else {
+      nomsAvecMagasin.remove(l.id);
+    }
     modifie();
   }
 

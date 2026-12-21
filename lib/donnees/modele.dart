@@ -117,6 +117,10 @@ class Etat extends ChangeNotifier {
   /// Elles le restent en préparation, même reprises après « Liste prête ».
   Set<String> simples = {};
 
+  /// Listes dont le nom libre est suivi du magasin et de la date (21/12/2026, Aristide) : « Anniversaire ·
+  /// Intermarché du 21/12/2026 » ; il suit un changement de magasin ou de date.
+  Set<String> nomsAvecMagasin = {};
+
   /// Date prévue des courses, par liste (aaaa-mm-jj), choisie à la création.
   Map<String, String> datesPrevues = {};
 
@@ -535,6 +539,7 @@ class Etat extends ChangeNotifier {
     manquants = {for (final e in (options?['manquants'] as Map? ?? {}).entries) e.key as String: _ids(e.value).toSet()};
     pasBesoin = {for (final e in (options?['pasBesoin'] as Map? ?? {}).entries) e.key as String: _ids(e.value).toSet()};
     simples = _ids(options?['simples']).toSet();
+    nomsAvecMagasin = _ids(options?['nomsAvecMagasin']).toSet();
     datesPrevues = {for (final e in (options?['datesPrevues'] as Map? ?? {}).entries) e.key as String: e.value as String};
     libellesTickets = {for (final e in (options?['libellesTickets'] as Map? ?? {}).entries) e.key as String: e.value as String};
     ticketsImage = _ids(options?['ticketsImage']).toSet();

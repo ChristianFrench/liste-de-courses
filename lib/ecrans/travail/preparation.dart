@@ -143,7 +143,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                 key: ValueKey('panneau-$pn'),
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 2),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Charte.orange, width: 2))),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Charte.cadre, width: 2))),
                   child: SingleChildScrollView(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                       ..._contenuPanneau(l, pn),
@@ -254,7 +254,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   /// Panneau ouvert : 'recettes', 'oublies' ou aucun ; décidé à la première image de la préparation.
   String? _panneau;
-  bool _panneauDecide = false;
+
+  /// Recette dont les ingrédients sont dépliés dans le panneau (une seule à la fois).
+  String? _recetteOuverte;
 
   /// Contenu d'un panneau (vide : un mot pour le dire).
   List<Widget> _contenuPanneau(Liste l, String pn) {
@@ -280,10 +282,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// oubliés ; le chiffre dit ce qui reste à voir. Un seul panneau ouvert à la fois ; à l'arrivée dans la
   /// préparation, celui qui a quelque chose à voir s'ouvre seul (les recettes d'abord).
   Widget _boutonPanneau(Liste l, String pn) {
-    if (!_panneauDecide) {
-      _panneauDecide = true;
-      _panneau = _aVoir(l, 'recettes') > 0 ? 'recettes' : (_aVoir(l, 'oublies') > 0 ? 'oublies' : null);
-    }
+    // 21/12/2026 (Aristide) : aucun panneau ouvert par défaut.
     final n = _aVoir(l, pn);
     final ouvert = _panneau == pn;
     return Tooltip(
@@ -297,8 +296,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: ouvert ? Charte.clair(Charte.orange) : Charte.blanc,
-            border: Border.all(color: ouvert ? Charte.orange : Charte.cadre, width: 2),
+            // 21/12/2026 (Aristide) : cadre foncé de la palette ; enfoncé, fond clair de la palette.
+            color: ouvert ? Charte.niveau(1) : Charte.blanc,
+            border: Border.all(color: Charte.cadre, width: 2),
           ),
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
             imageCritere(pn == 'recettes' ? 'recettes-choisies' : 'articles-manquants', 32),
@@ -353,9 +353,10 @@ class _EcranConstructionState extends State<EcranConstruction> {
                   onTap: () {
                     HapticFeedback.selectionClick();
                     if (dans) {
-                      etat.basculer(l, p.id);
+                      _retirerEnVue(l, p.id);
                     } else {
                       etat.reprendreManquant(l, g);
+                      _amener(p.id, essais: 4);
                     }
                   },
                   child: Padding(
@@ -401,35 +402,14 @@ class _EcranConstructionState extends State<EcranConstruction> {
     if (notes.isEmpty) return const [];
     return [
       BandeauRecettes(cle: 'preparer/recettes', nombre: notes.length, lignes: [
+        // 21/12/2026 (Aristide) : une petite liste de recettes ; toucher une recette déplie ses ingrédients (une
+        // seule à la fois), à cocher ou décocher ici même, comme les oubliés.
         for (final n in notes) ...[
           _ligneRecette(l, n),
-          if (n.etat == NoteRecette.traitee)
-            for (final x in n.aRegler) _ligneARegler(l, n, x),
+          if (_recetteOuverte == n.id) _IngredientsRecette(note: n, liste: l, etatEcran: this),
         ],
       ]),
     ];
-  }
-
-  /// Un ingrédient coché d'une recette, pas encore dans la liste : à choisir (plusieurs secteurs) ou à placer.
-  Widget _ligneARegler(Liste l, NoteRecette n, Map<String, dynamic> x) {
-    final choisir = (x['c'] as List?)?.isNotEmpty ?? false;
-    return InkWell(
-      key: ValueKey('a-regler-${n.id}-${x['n']}'),
-      onTap: () => _regler(l, n, x),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(42, 4, 8, 4),
-        child: Row(children: [
-          imageCritere(choisir ? 'ingredient-a-choisir' : 'ingredient-a-placer', 26),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: '${x['n']}', style: Charte.texte(16)),
-              TextSpan(text: choisir ? '  à choisir' : '  à placer', style: Charte.texte(13, couleur: Charte.orange)),
-            ])),
-          ),
-        ]),
-      ),
-    );
   }
 
   /// Le même choix que la recherche quand elle trouve plusieurs articles (21/11/2026, Aristide) : les articles
@@ -489,7 +469,6 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final ignoree = n.etat == NoteRecette.ignoree;
     final actions = [
       if (n.etat == NoteRecette.aTraiter) ...[
-        ActionLigne(Icons.add_shopping_cart, 'Ajouter ses ingrédients', () => _traiterRecette(l, n)),
         ActionLigne(Icons.cancel_outlined, 'Ignorer (j\'ai changé d\'avis)', () => etat.marquerRecette(n, NoteRecette.ignoree, l)),
       ],
       if (ignoree) ActionLigne(Icons.undo, 'Reprendre', () => etat.marquerRecette(n, NoteRecette.aTraiter, l)),
@@ -502,7 +481,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     ];
     return LigneRecetteChoisie(
       note: n,
-      onTap: () => n.etat == NoteRecette.aTraiter ? _traiterRecette(l, n) : menuActions(context, titre: n.titre, actions: actions),
+      onTap: () => setState(() => _recetteOuverte = _recetteOuverte == n.id ? null : n.id),
       onLongPress: () => menuActions(context, titre: n.titre, actions: actions),
     );
   }
@@ -798,6 +777,15 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   /// Fait venir la ligne d'un article à l'écran ; si elle n'est pas encore construite (loin dans la liste),
   /// on descend d'abord par estimation, puis on ajuste.
+  /// 21/12/2026 (Aristide) : un article décoché dans un panneau (oublié, ingrédient) est d'abord amené à l'écran,
+  /// puis retiré un instant après, pour qu'on le voie partir.
+  Future<void> _retirerEnVue(Liste l, String produitId) async {
+    _amener(produitId, essais: 4);
+    await Future<void>.delayed(const Duration(milliseconds: 550));
+    if (!mounted || etat.ligne(l, produitId) == null) return;
+    etat.basculer(l, produitId);
+  }
+
   void _amener(String produitId, {int essais = 1}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -1289,5 +1277,83 @@ Future<void> effacerRecetteChoisie(BuildContext context, NoteRecette n) async {
   final n2 = etat.effacerRecette(n, retirerArticles: retirer);
   if (context.mounted) {
     Nav.message(context, '« ${n.titre} » effacée${n2 > 0 ? ', $n2 article${n2 > 1 ? 's' : ''} retiré${n2 > 1 ? 's' : ''}' : ''}');
+  }
+}
+
+/// Les ingrédients d'une recette choisie, dépliés dans le panneau des recettes (21/12/2026, Aristide) : cochés
+/// s'ils sont dans la liste ; cocher ajoute l'article (« pour : la recette ») et l'amène à l'écran, décocher
+/// l'amène puis le retire ; un ingrédient à choisir ou à placer ouvre le choix de l'article.
+class _IngredientsRecette extends StatelessWidget {
+  const _IngredientsRecette({required this.note, required this.liste, required this.etatEcran});
+  final NoteRecette note;
+  final Liste liste;
+  final _EcranConstructionState etatEcran;
+
+  @override
+  Widget build(BuildContext context) {
+    if (note.ingredients.isNotEmpty) return _lignes(context, note.ingredients);
+    return FutureBuilder<RecetteLue?>(
+      future: recetteNotee(note),
+      builder: (context, f) => f.connectionState != ConnectionState.done
+          ? const SizedBox(height: 32)
+          : _lignes(context, f.data?.ingredients ?? const []),
+    );
+  }
+
+  Widget _lignes(BuildContext context, List<String> lignes) {
+    final etat = Etat.instance;
+    final l = liste;
+    final lus = analyserIngredients(etat, lignes);
+    if (lus.isEmpty) {
+      return Padding(
+          padding: const EdgeInsets.fromLTRB(42, 4, 8, 8),
+          child: Text('Aucun ingrédient', style: Charte.texte(15, couleur: Charte.texteSecondaire)));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (final a in lus)
+        () {
+          final dans = [a.produit, ...a.candidats].whereType<Produit>().where((p) => etat.ligne(l, p.id) != null).firstOrNull;
+          final groupe = groupeIngredient(a);
+          return InkWell(
+            key: ValueKey('ingredient-${note.id}-${a.texte}'),
+            onTap: () async {
+              HapticFeedback.selectionClick();
+              if (dans != null) {
+                await etatEcran._retirerEnVue(l, dans.id);
+                return;
+              }
+              if (note.etat == NoteRecette.aTraiter) etat.marquerRecette(note, NoteRecette.traitee, l);
+              if (groupe == 0 && a.produit != null) {
+                ajouterPourRecette(l, a.produit!, note.titre);
+                etatEcran._amener(a.produit!.id, essais: 4);
+              } else {
+                await etatEcran._regler(l, note, {'t': a.texte, 'n': a.nom, if (a.candidats.isNotEmpty) 'c': [for (final p in a.candidats) p.id]});
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(42, 3, 8, 3),
+              child: Row(children: [
+                Icon(dans != null ? Icons.check_box : Icons.check_box_outline_blank,
+                    key: ValueKey('ingredient-case-${a.texte}-${dans != null ? 'cochee' : 'vide'}'),
+                    size: 22,
+                    color: dans != null ? Charte.cadre : Charte.texteSecondaire),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: dans?.nom ?? (groupe == 0 ? a.produit!.nom : a.nom), style: Charte.texte(16)),
+                      TextSpan(text: '  ${a.texte}', style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+                      if (dans == null && groupe > 0)
+                        TextSpan(text: groupe == 1 ? '  à choisir' : '  à placer', style: Charte.texte(13, couleur: Charte.orange)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ]),
+            ),
+          );
+        }(),
+    ]);
   }
 }

@@ -74,15 +74,50 @@ String _magasinSiRenommee(Liste l) {
   return (l.nom == null || l.nom!.isEmpty || l.nom!.contains(m)) ? '' : '$m · ';
 }
 
+/// 21/12/2026 (Aristide) : un nom libre, suivi ou non du magasin et de la date ; sans nom libre, le magasin et
+/// la date seuls.
 Future<void> renommerListe(BuildContext context, Liste liste) async {
   final etat = Etat.instance;
-  final nom = await demanderTexte(context, titre: 'Nom de la liste', initial: etat.nomListe(liste));
-  if (nom == null) return;
+  final defaut = etat.nomParDefaut(liste.magasinId, liste.dateCreation);
+  final libre = TextEditingController(text: liste.nom == defaut ? '' : (liste.nom ?? ''));
+  var avecMagasin = liste.nom == null || etat.nomsAvecMagasin.contains(liste.id);
+  String apercu() {
+    final t = libre.text.trim();
+    return t.isEmpty ? defaut : (avecMagasin ? '$t · $defaut' : t);
+  }
+
+  final ok = await modale(
+    context,
+    titre: 'Nom de la liste',
+    oui: 'Valider',
+    contenu: (context, maj) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        key: const ValueKey('nom-libre-liste'),
+        controller: libre,
+        autofocus: true,
+        style: Charte.texte(16),
+        decoration: const InputDecoration(labelText: 'Nom libre (facultatif)'),
+        onChanged: (_) => maj(() {}),
+      ),
+      const SizedBox(height: 8),
+      CaseModale(
+        key: const ValueKey('nom-avec-magasin'),
+        texte: 'Ajouter le magasin et la date',
+        coche: avecMagasin,
+        onChange: (v) => maj(() => avecMagasin = v),
+        encadree: false,
+      ),
+      const SizedBox(height: 8),
+      Text('Nom : ${apercu()}', key: const ValueKey('apercu-nom-liste'), style: Charte.texte(15, gras: true)),
+    ]),
+  );
+  if (!ok || !context.mounted) return;
+  final nom = apercu();
   if (etat.nomPris(nom, sauf: liste)) {
-    if (context.mounted) Nav.message(context, 'Une liste s\'appelle déjà « $nom » : choisissez un autre nom.');
+    Nav.message(context, 'Une liste s\'appelle déjà « $nom » : choisissez un autre nom.');
     return;
   }
-  etat.renommerListe(liste, nom == etat.nomParDefaut(liste.magasinId, liste.dateCreation) ? '' : nom);
+  etat.renommerListe(liste, libre.text, avecMagasin: avecMagasin);
 }
 
 /// Liste prête remise en préparation (rien n'est perdu).

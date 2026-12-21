@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../composants/composants.dart';
 import '../composants/pictogramme.dart' show Pictogramme, cleUnivers, cleRayon, cleSecteur, cleChoixRayon, cleChoixSecteur;
 import '../composants/signe_perso.dart';
-import '../donnees/import_texte.dart' show motsRecherche, normaliser, texteContient;
+import '../donnees/import_texte.dart' show motsRecherche, texteContient;
 import '../donnees/sauvegarde.dart';
 import '../donnees/modele.dart';
 import '../donnees/univers.dart';

@@ -1014,6 +1014,11 @@ void main() {
       final unSecteur = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!;
       expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsNothing, reason: 'pas de bandeau de secteur');
       // Oubliés et manquants (pas les « pas besoin » ni les achetés), cochés s'ils sont déjà dans la liste.
+      // 21/12/2026 : aucun panneau ouvert par défaut ; le bouton des oubliés l'ouvre.
+      expect(find.byKey(const ValueKey('panneau-oublies')), findsNothing);
+      expect(find.byKey(const ValueKey('pastille-oublies')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bouton-oublies')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsOneWidget);
       expect(find.byKey(ValueKey('manquant-case-${absent.id}-vide')), findsOneWidget);
       expect(find.byKey(ValueKey('manquant-case-$deja-cochee')), findsOneWidget, reason: 'oublié déjà dans la liste');
@@ -1023,7 +1028,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(etat.ligne(l, absent.id)?.quantite, 3, reason: 'repris avec sa quantité');
       expect(find.byKey(ValueKey('manquant-case-${absent.id}-cochee')), findsOneWidget);
-      // 21/12/2026 : panneau des oubliés ouvert seul (il y avait un oubli à voir), refermé par son bouton.
+      // Le panneau reste ouvert, refermé par son bouton.
       expect(find.byKey(const ValueKey('pastille-oublies')), findsNothing, reason: 'plus rien à reprendre');
       expect(find.byKey(const ValueKey('panneau-oublies')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('bouton-oublies')));
