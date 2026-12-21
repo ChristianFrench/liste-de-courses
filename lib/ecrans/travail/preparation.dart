@@ -129,22 +129,24 @@ class _EcranConstructionState extends State<EcranConstruction> {
                 if (p == null || !mounted) return;
                 _ajouter(l, p);
               },
-              droite: _boutonConsignes(l),
+              droite: Row(mainAxisSize: MainAxisSize.min, children: [
+                _boutonPanneau(l, 'recettes'),
+                const SizedBox(width: 6),
+                _boutonPanneau(l, 'oublies'),
+              ]),
             ),
             Container(height: 1, color: Charte.separateurZone),
-            // 21/12/2026 (Aristide) : consigne, recettes choisies, oubliés et manquants dans un panneau ouvert par le
-            // bouton à droite de la recherche, pour laisser toute la place à la liste (au plus la moitié de l'écran).
-            if (_panneau ?? false)
+            // 21/12/2026 (Aristide) : deux boutons poussoirs à droite de la recherche, chacun ouvre son panneau (au plus
+            // la moitié de l'écran) : les recettes choisies, ou les oubliés et manquants ; la liste garde toute la place.
+            if (_panneau case final pn?)
               ConstrainedBox(
-                key: const ValueKey('panneau-consignes'),
+                key: ValueKey('panneau-$pn'),
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 2),
                 child: DecoratedBox(
                   decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Charte.orange, width: 2))),
                   child: SingleChildScrollView(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                      _consigneLibre(l),
-                      ..._recettesChoisies(l),
-                      ..._manquants(l),
+                      ..._contenuPanneau(l, pn),
                     ]),
                   ),
                 ),
@@ -250,44 +252,62 @@ class _EcranConstructionState extends State<EcranConstruction> {
     ];
   }
 
-  /// Panneau des consignes ouvert (null : pas encore décidé à cette ouverture de la préparation).
-  bool? _panneau;
+  /// Panneau ouvert : 'recettes', 'oublies' ou aucun ; décidé à la première image de la préparation.
+  String? _panneau;
+  bool _panneauDecide = false;
 
-  /// Ce qui reste à voir : recettes à traiter dans cette liste, oubliés et manquants pas encore repris.
-  int _aVoir(Liste l) {
-    final m = etat.manquantsDernieresCourses(l);
-    return etat.recettesDeListe(l).where((n) => n.etat == NoteRecette.aTraiter).length +
-        (m == null ? 0 : m.$2.where((g) => etat.ligne(l, g.produitId) == null).length);
+  /// Contenu d'un panneau (vide : un mot pour le dire).
+  List<Widget> _contenuPanneau(Liste l, String pn) {
+    final w = pn == 'recettes' ? _recettesChoisies(l) : _manquants(l);
+    if (w.isNotEmpty) return w;
+    return [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(pn == 'recettes' ? 'Aucune recette choisie.' : 'Aucun oubli ni manquant aux dernières courses dans ce magasin.',
+            style: Charte.texte(16, couleur: Charte.texteSecondaire)),
+      ),
+    ];
   }
 
-  /// Bouton poussoir à droite de la recherche (21/12/2026, essai) : ouvre ou ferme le panneau ; le chiffre dit ce
-  /// qui reste à voir. À l'ouverture de la préparation, le panneau s'ouvre seul s'il y a quelque chose à voir.
-  Widget _boutonConsignes(Liste l) {
-    final n = _aVoir(l);
-    _panneau ??= n > 0;
-    final ouvert = _panneau!;
+  /// Ce qui reste à voir dans un panneau : recettes à traiter, ou oubliés et manquants pas encore repris.
+  int _aVoir(Liste l, String pn) {
+    if (pn == 'recettes') return etat.recettesDeListe(l).where((n) => n.etat == NoteRecette.aTraiter).length;
+    final m = etat.manquantsDernieresCourses(l);
+    return m == null ? 0 : m.$2.where((g) => etat.ligne(l, g.produitId) == null).length;
+  }
+
+  /// Bouton poussoir à droite de la recherche (21/12/2026, Aristide) : l'icône des recettes choisies ou celle des
+  /// oubliés ; le chiffre dit ce qui reste à voir. Un seul panneau ouvert à la fois ; à l'arrivée dans la
+  /// préparation, celui qui a quelque chose à voir s'ouvre seul (les recettes d'abord).
+  Widget _boutonPanneau(Liste l, String pn) {
+    if (!_panneauDecide) {
+      _panneauDecide = true;
+      _panneau = _aVoir(l, 'recettes') > 0 ? 'recettes' : (_aVoir(l, 'oublies') > 0 ? 'oublies' : null);
+    }
+    final n = _aVoir(l, pn);
+    final ouvert = _panneau == pn;
     return Tooltip(
-      message: ouvert ? 'Fermer les consignes' : 'Consignes, recettes choisies, oubliés et manquants',
+      message: pn == 'recettes' ? 'Recettes choisies' : 'Oubliés et manquants des dernières courses',
       child: InkWell(
-        key: const ValueKey('bouton-consignes'),
+        key: ValueKey('bouton-$pn'),
         borderRadius: BorderRadius.circular(22),
-        onTap: () => setState(() => _panneau = !ouvert),
+        onTap: () => setState(() => _panneau = ouvert ? null : pn),
         child: Container(
           width: 44,
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: ouvert ? Charte.orange : Charte.blanc,
-            border: Border.all(color: Charte.orange, width: 2),
+            color: ouvert ? Charte.clair(Charte.orange) : Charte.blanc,
+            border: Border.all(color: ouvert ? Charte.orange : Charte.cadre, width: 2),
           ),
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            Icon(Icons.assignment_outlined, size: 24, color: ouvert ? Charte.blanc : Charte.orange),
+            imageCritere(pn == 'recettes' ? 'recettes-choisies' : 'articles-manquants', 32),
             if (n > 0)
               Positioned(
                 right: -4,
                 top: -4,
                 child: Container(
-                  key: const ValueKey('pastille-consignes'),
+                  key: ValueKey('pastille-$pn'),
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(color: Charte.rouge, borderRadius: BorderRadius.circular(10)),
                   child: Text('$n', style: Charte.texte(12, gras: true, couleur: Charte.blanc)),
@@ -295,30 +315,6 @@ class _EcranConstructionState extends State<EcranConstruction> {
               ),
           ]),
         ),
-      ),
-    );
-  }
-
-  /// La consigne libre de la liste, pour celui qui fait les courses (la même que dans « Liste prête »).
-  Widget _consigneLibre(Liste l) {
-    final texte = etat.commentaire(l);
-    return InkWell(
-      key: const ValueKey('consigne-libre'),
-      onTap: () async {
-        final t = await demanderTexte(context,
-            titre: 'Consigne', libelle: 'Consigne pour les courses', initial: texte ?? '', cleChamp: const ValueKey('champ-consigne'));
-        if (t != null) etat.commenter(l, t);
-      },
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-        child: Row(children: [
-          Icone(Icons.edit_note, size: 24, color: Charte.orange),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(texte ?? 'Ajouter une consigne', maxLines: 3, overflow: TextOverflow.ellipsis,
-                style: texte == null ? Charte.texte(16, couleur: Charte.texteSecondaire) : Charte.texte(16)),
-          ),
-        ]),
       ),
     );
   }

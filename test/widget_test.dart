@@ -1023,11 +1023,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(etat.ligne(l, absent.id)?.quantite, 3, reason: 'repris avec sa quantité');
       expect(find.byKey(ValueKey('manquant-case-${absent.id}-cochee')), findsOneWidget);
-      // 21/12/2026 : panneau ouvert seul (il y avait un oubli à voir), refermé par le bouton à droite de la recherche.
-      expect(find.byKey(const ValueKey('pastille-consignes')), findsNothing, reason: 'plus rien à reprendre');
-      await tester.tap(find.byKey(const ValueKey('bouton-consignes')));
+      // 21/12/2026 : panneau des oubliés ouvert seul (il y avait un oubli à voir), refermé par son bouton.
+      expect(find.byKey(const ValueKey('pastille-oublies')), findsNothing, reason: 'plus rien à reprendre');
+      expect(find.byKey(const ValueKey('panneau-oublies')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bouton-oublies')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('panneau-consignes')), findsNothing);
+      expect(find.byKey(const ValueKey('panneau-oublies')), findsNothing);
+      // Le bouton des recettes ouvre son propre panneau (un seul à la fois).
+      await tester.tap(find.byKey(const ValueKey('bouton-recettes')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('panneau-recettes')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bouton-recettes')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsNothing);
       // Autres produits du rayon.
       final rayon = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!.rayonId;
