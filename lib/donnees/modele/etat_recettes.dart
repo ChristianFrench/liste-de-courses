@@ -16,8 +16,17 @@ class NoteRecette {
     this.liste,
     List<Map<String, dynamic>>? aRegler,
     DateTime? le,
+    List<String>? masqueePour,
   })  : aRegler = aRegler ?? [],
+        masqueePour = masqueePour ?? [],
         le = le ?? DateTime.now();
+
+  /// Listes d'où la recette (encore à traiter) a été retirée (21/12/2026, Aristide) : elle reste choisie pour
+  /// les autres listes en préparation.
+  final List<String> masqueePour;
+
+  /// Même recette (catalogue, sinon titre).
+  String get cle => recette ?? titre;
 
   static const aTraiter = 'a', traitee = 't', ignoree = 'i';
 
@@ -50,6 +59,7 @@ class NoteRecette {
         liste: j['liste'] as String?,
         aRegler: [for (final x in (j['aRegler'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)],
         le: DateTime.tryParse(j['le'] as String? ?? ''),
+        masqueePour: [for (final x in (j['masquee'] as List? ?? const [])) '$x'],
       );
 
   Map<String, dynamic> versJson() => {
@@ -61,6 +71,7 @@ class NoteRecette {
         'etat': etat,
         if (liste != null) 'liste': liste,
         if (aRegler.isNotEmpty) 'aRegler': aRegler,
+        if (masqueePour.isNotEmpty) 'masquee': masqueePour,
         'le': le.toIso8601String().substring(0, 16),
       };
 }
@@ -84,16 +95,44 @@ extension EtatRecettes on Etat {
 
   /// Les recettes à montrer en tête d'une liste en préparation : celles à traiter, puis celles traitées ou
   /// ignorées pour cette liste.
-  List<NoteRecette> recettesDeListe(Liste l) => [
-        for (final n in noteRecettes) if (n.etat == NoteRecette.aTraiter) n,
-        for (final n in noteRecettes) if (n.etat != NoteRecette.aTraiter && n.liste == l.id) n,
-      ];
+  /// 21/12/2026 (Aristide) : ignorer ou retirer une recette dans une liste ne la retire pas des autres listes en
+  /// préparation : une recette à traiter ignorée ici a sa copie « ignorée » pour cette liste, qui la cache ici.
+  List<NoteRecette> recettesDeListe(Liste l) {
+    final ici = [for (final n in noteRecettes) if (n.etat != NoteRecette.aTraiter && n.liste == l.id) n];
+    final ignorees = {for (final n in ici) if (n.etat == NoteRecette.ignoree) n.cle};
+    return [
+      for (final n in noteRecettes)
+        if (n.etat == NoteRecette.aTraiter && !n.masqueePour.contains(l.id) && !ignorees.contains(n.cle)) n,
+      ...ici,
+    ];
+  }
+
+  /// Retire une recette à traiter de cette liste seulement (21/12/2026).
+  void masquerRecette(NoteRecette n, Liste l) {
+    if (!n.masqueePour.contains(l.id)) n.masqueePour.add(l.id);
+    modifie();
+  }
 
   /// Recettes traitées pour une liste (mémo en tête de liste).
   List<NoteRecette> recettesTraitees(Liste l) =>
       [for (final n in noteRecettes) if (n.etat == NoteRecette.traitee && n.liste == l.id) n];
 
   void marquerRecette(NoteRecette n, String etat, Liste? l) {
+    // 21/12/2026 : ignorée dans une liste, la recette reste à traiter pour les autres (copie propre à la liste).
+    if (etat == NoteRecette.ignoree && n.etat == NoteRecette.aTraiter && l != null) {
+      noteRecettes.add(NoteRecette(
+          id: nouvelId('n'), recette: n.recette, titre: n.titre, personnes: n.personnes, ingredients: n.ingredients,
+          etat: NoteRecette.ignoree, liste: l.id));
+      modifie();
+      return;
+    }
+    // Reprise d'une copie ignorée : la recette à traiter du foyer réapparaît ici (la copie disparaît).
+    if (etat == NoteRecette.aTraiter && n.etat == NoteRecette.ignoree &&
+        noteRecettes.any((x) => x.etat == NoteRecette.aTraiter && x.cle == n.cle)) {
+      noteRecettes.remove(n);
+      modifie();
+      return;
+    }
     n.etat = etat;
     n.liste = etat == NoteRecette.aTraiter ? null : l?.id;
     // Les recettes des listes qui n'existent plus ne servent plus.

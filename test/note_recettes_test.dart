@@ -28,10 +28,18 @@ void main() {
     final crumble = etat.noteATraiter('crumble', 'Crumble')!;
     etat.marquerRecette(crumble, NoteRecette.ignoree, l);
     expect(etat.recettesDeListe(l).map((n) => '${n.titre}:${n.etat}'), ['Quiche:t', 'Crumble:i']);
-    expect(etat.recettesDeListe(autre), isEmpty, reason: 'traitées ou ignorées pour une autre liste');
+    // 21/12/2026 (Aristide) : ignorée dans une liste, la recette reste à traiter dans les autres ; traitée, elle
+    // appartient à sa liste.
+    expect(etat.recettesDeListe(autre).map((n) => '${n.titre}:${n.etat}'), ['Crumble:a']);
     expect(etat.recettesTraitees(l).single.titre, 'Quiche');
-    etat.marquerRecette(crumble, NoteRecette.aTraiter, l);
+    etat.marquerRecette(etat.recettesDeListe(l).last, NoteRecette.aTraiter, l);
+    expect(etat.recettesDeListe(l).map((n) => '${n.titre}:${n.etat}'), ['Crumble:a', 'Quiche:t'], reason: 'reprise');
     expect(etat.recettesDeListe(autre).single.titre, 'Crumble');
+    // Retirée de cette liste seulement.
+    etat.masquerRecette(crumble, autre);
+    expect(etat.recettesDeListe(autre), isEmpty);
+    expect(etat.recettesDeListe(l).map((n) => n.titre), contains('Crumble'));
+    expect(NoteRecette.depuis(crumble.versJson()).masqueePour, [autre.id]);
     // Gardée dans les options du foyer (partagées).
     final relue = NoteRecette.depuis(quiche.versJson());
     expect((relue.titre, relue.etat, relue.liste), ('Quiche', 't', l.id));

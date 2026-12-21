@@ -117,7 +117,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
               key: ValueKey('recherche-${l.id}'),
               produits: () => etat.produitsVisibles,
               detail: ou,
-              aide: 'Ajouter un article (3 lettres ou plus)',
+              aide: 'Ajouter un article', // raccourci : le bouton des consignes est à droite (21/12/2026)
               onChoix: (p) => _ajouter(l, p, avecPromo: true),
               // « nut » → Pâte à tartiner chocolat · Nutella : l'article générique, avec sa marque.
               onMarque: (p, marque) {
@@ -129,11 +129,26 @@ class _EcranConstructionState extends State<EcranConstruction> {
                 if (p == null || !mounted) return;
                 _ajouter(l, p);
               },
+              droite: _boutonConsignes(l),
             ),
             Container(height: 1, color: Charte.separateurZone),
-            // 17/12/2026 (Aristide) : les recettes choisies restent en haut, hors de la liste qui défile, même après
-            // le choix de leurs ingrédients (l'écran descend alors sur le premier ingrédient ajouté).
-            zoneRecettes(context, [..._recettesChoisies(l), ..._manquants(l)]),
+            // 21/12/2026 (Aristide) : consigne, recettes choisies, oubliés et manquants dans un panneau ouvert par le
+            // bouton à droite de la recherche, pour laisser toute la place à la liste (au plus la moitié de l'écran).
+            if (_panneau ?? false)
+              ConstrainedBox(
+                key: const ValueKey('panneau-consignes'),
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 2),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Charte.orange, width: 2))),
+                  child: SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                      _consigneLibre(l),
+                      ..._recettesChoisies(l),
+                      ..._manquants(l),
+                    ]),
+                  ),
+                ),
+              ),
           ],
           corps: l.lignes.isEmpty
               ? ListView(children: [
@@ -235,6 +250,79 @@ class _EcranConstructionState extends State<EcranConstruction> {
     ];
   }
 
+  /// Panneau des consignes ouvert (null : pas encore décidé à cette ouverture de la préparation).
+  bool? _panneau;
+
+  /// Ce qui reste à voir : recettes à traiter dans cette liste, oubliés et manquants pas encore repris.
+  int _aVoir(Liste l) {
+    final m = etat.manquantsDernieresCourses(l);
+    return etat.recettesDeListe(l).where((n) => n.etat == NoteRecette.aTraiter).length +
+        (m == null ? 0 : m.$2.where((g) => etat.ligne(l, g.produitId) == null).length);
+  }
+
+  /// Bouton poussoir à droite de la recherche (21/12/2026, essai) : ouvre ou ferme le panneau ; le chiffre dit ce
+  /// qui reste à voir. À l'ouverture de la préparation, le panneau s'ouvre seul s'il y a quelque chose à voir.
+  Widget _boutonConsignes(Liste l) {
+    final n = _aVoir(l);
+    _panneau ??= n > 0;
+    final ouvert = _panneau!;
+    return Tooltip(
+      message: ouvert ? 'Fermer les consignes' : 'Consignes, recettes choisies, oubliés et manquants',
+      child: InkWell(
+        key: const ValueKey('bouton-consignes'),
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => setState(() => _panneau = !ouvert),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: ouvert ? Charte.orange : Charte.blanc,
+            border: Border.all(color: Charte.orange, width: 2),
+          ),
+          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            Icon(Icons.assignment_outlined, size: 24, color: ouvert ? Charte.blanc : Charte.orange),
+            if (n > 0)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Container(
+                  key: const ValueKey('pastille-consignes'),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(color: Charte.rouge, borderRadius: BorderRadius.circular(10)),
+                  child: Text('$n', style: Charte.texte(12, gras: true, couleur: Charte.blanc)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// La consigne libre de la liste, pour celui qui fait les courses (la même que dans « Liste prête »).
+  Widget _consigneLibre(Liste l) {
+    final texte = etat.commentaire(l);
+    return InkWell(
+      key: const ValueKey('consigne-libre'),
+      onTap: () async {
+        final t = await demanderTexte(context,
+            titre: 'Consigne', libelle: 'Consigne pour les courses', initial: texte ?? '', cleChamp: const ValueKey('champ-consigne'));
+        if (t != null) etat.commenter(l, t);
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+        child: Row(children: [
+          Icone(Icons.edit_note, size: 24, color: Charte.orange),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(texte ?? 'Ajouter une consigne', maxLines: 3, overflow: TextOverflow.ellipsis,
+                style: texte == null ? Charte.texte(16, couleur: Charte.texteSecondaire) : Charte.texte(16)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _boutonPresentation() => KeyedSubtree(
         key: const ValueKey('bouton-presentation'),
         child: BoutonBasculeIcone(
@@ -256,7 +344,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       BandeauRecettes(
         cle: 'preparer/manquants',
         cleBandeau: const ValueKey('manquants-dernieres-courses'),
-        titre: 'Oubliés et manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
+        titre: 'Oubliés et manquants du ${jjmm(etat.dateCourses(derniere))}',
         icone: Icons.remove_shopping_cart_outlined,
         image: imageCritere('articles-manquants', 40), // icône d'Aristide (20/12/2026)
         lignes: [
@@ -410,7 +498,11 @@ class _EcranConstructionState extends State<EcranConstruction> {
       ],
       if (ignoree) ActionLigne(Icons.undo, 'Reprendre', () => etat.marquerRecette(n, NoteRecette.aTraiter, l)),
       ActionLigne(Icons.menu_book_outlined, 'Voir la recette', () => voirRecetteNotee(context, n)),
-      ActionLigne(Icons.delete_outline, 'Effacer la recette', () => effacerRecetteChoisie(context, n), danger: true),
+      // 21/12/2026 (Aristide) : une recette à traiter se retire de cette liste seulement.
+      if (n.etat == NoteRecette.aTraiter)
+        ActionLigne(Icons.remove_circle_outline, 'Retirer de cette liste', () => etat.masquerRecette(n, l))
+      else
+        ActionLigne(Icons.delete_outline, 'Effacer la recette', () => effacerRecetteChoisie(context, n), danger: true),
     ];
     return LigneRecetteChoisie(
       note: n,

@@ -888,7 +888,7 @@ void main() {
       // Reprise en préparation : toujours le mode simple, sans rayons
       Nav.travail(EcranConstruction(listeId: l.id));
       await tester.pumpAndSettle();
-      expect(find.text('Ajouter un article (3 lettres ou plus)'), findsOneWidget);
+      expect(find.text('Ajouter un article'), findsOneWidget);
       expect(find.text('Charcuterie'), findsNothing);
     });
 
@@ -1023,6 +1023,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(etat.ligne(l, absent.id)?.quantite, 3, reason: 'repris avec sa quantité');
       expect(find.byKey(ValueKey('manquant-case-${absent.id}-cochee')), findsOneWidget);
+      // 21/12/2026 : panneau ouvert seul (il y avait un oubli à voir), refermé par le bouton à droite de la recherche.
+      expect(find.byKey(const ValueKey('pastille-consignes')), findsNothing, reason: 'plus rien à reprendre');
+      await tester.tap(find.byKey(const ValueKey('bouton-consignes')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('panneau-consignes')), findsNothing);
+      expect(find.byKey(const ValueKey('manquants-dernieres-courses')), findsNothing);
       // Autres produits du rayon.
       final rayon = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!.rayonId;
       final boutonRayon = find.byKey(ValueKey('autres-rayon-$rayon'));
