@@ -49,6 +49,30 @@ class _EcranConstructionState extends State<EcranConstruction> {
     if (mounted) setState(() => _flashs[produitId] = (++_numeroFlash, retrait));
   }
 
+  final _cleRecherche = GlobalKey();
+
+  /// 21/12/2026 (Aristide, proposition 3) : à l'ajout, une étiquette au nom de l'article vole de l'endroit touché
+  /// jusqu'à sa ligne dans la liste, qui s'allume à l'arrivée.
+  void _voler(String produitId, Rect? depuis) {
+    final vers = _rectDe(_lignes[produitId]?.currentContext);
+    final nom = etat.produit(produitId)?.nom;
+    final overlay = Overlay.maybeOf(context);
+    if (depuis == null || vers == null || nom == null || overlay == null) return _flasher(produitId);
+    late final OverlayEntry entree;
+    entree = OverlayEntry(
+      builder: (_) => _EtiquetteVolante(
+        nom: nom,
+        depuis: depuis,
+        vers: vers,
+        fin: () {
+          entree.remove();
+          _flasher(produitId);
+        },
+      ),
+    );
+    overlay.insert(entree);
+  }
+
   Liste? get liste => etat.liste(widget.listeId);
 
   /// 20/12/2026 (Aristide) : à chaque ouverture de la préparation, les recettes choisies et les manquants des
@@ -122,7 +146,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
             ],
           ),
           haut: [
-            ChampRecherche(
+            KeyedSubtree(
+              key: _cleRecherche,
+              child: ChampRecherche(
               key: ValueKey('recherche-${l.id}'),
               produits: () => etat.produitsVisibles,
               detail: ou,
@@ -143,6 +169,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                 const SizedBox(width: 6),
                 _boutonPanneau(l, 'oublies'),
               ]),
+            ),
             ),
             Container(height: 1, color: Charte.separateurZone),
             // 21/12/2026 (Aristide) : deux boutons poussoirs à droite de la recherche, chacun ouvre son panneau (au plus
@@ -357,15 +384,16 @@ class _EcranConstructionState extends State<EcranConstruction> {
             if (etat.produit(g.produitId) case final p?)
               () {
                 final dans = etat.ligne(l, p.id) != null;
-                return InkWell(
+                return Builder(builder: (cLigne) => InkWell(
                   key: ValueKey('manquant-${p.id}'),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     if (dans) {
                       _retirerEnVue(l, p.id);
                     } else {
+                      final depuis = _rectDe(cLigne);
                       etat.reprendreManquant(l, g);
-                      _amener(p.id, essais: 4, flash: _Effet.ajout);
+                      _amener(p.id, essais: 4, flash: _Effet.ajout, depuis: depuis);
                     }
                   },
                   child: Padding(
@@ -385,7 +413,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                       ),
                     ]),
                   ),
-                );
+                ));
               }(),
         ],
       ),
@@ -792,9 +820,12 @@ class _EcranConstructionState extends State<EcranConstruction> {
   }
 
   /// [flash] : null, [_Effet.ajout] ou [_Effet.retrait], joué une fois la ligne à l'écran.
-  void _amener(String produitId, {int essais = 1, _Effet? flash}) {
+  /// [depuis] : à l'ajout, l'endroit touché (case d'un panneau) d'où part l'étiquette volante ; sinon la zone de
+  /// recherche.
+  void _amener(String produitId, {int essais = 1, _Effet? flash, Rect? depuis}) {
     void flasher() {
-      if (flash != null) _flasher(produitId, retrait: flash == _Effet.retrait);
+      if (flash == _Effet.retrait) return _flasher(produitId, retrait: true);
+      if (flash == _Effet.ajout) _voler(produitId, depuis ?? _rectDe(_cleRecherche.currentContext));
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -821,7 +852,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       if (essais <= 0 || !_defilement.hasClients) return flasher();
       final p = _defilement.position;
       _defilement.jumpTo((p.pixels + p.viewportDimension * 0.8).clamp(0, p.maxScrollExtent));
-      _amener(produitId, essais: essais - 1, flash: flash);
+      _amener(produitId, essais: essais - 1, flash: flash, depuis: depuis);
     });
   }
 
@@ -1336,7 +1367,7 @@ class _IngredientsRecette extends StatelessWidget {
         () {
           final dans = [a.produit, ...a.candidats].whereType<Produit>().where((p) => etat.ligne(l, p.id) != null).firstOrNull;
           final groupe = groupeIngredient(a);
-          return InkWell(
+          return Builder(builder: (cLigne) => InkWell(
             key: ValueKey('ingredient-${note.id}-${a.texte}'),
             onTap: () async {
               HapticFeedback.selectionClick();
@@ -1346,8 +1377,9 @@ class _IngredientsRecette extends StatelessWidget {
               }
               if (note.etat == NoteRecette.aTraiter) etat.marquerRecette(note, NoteRecette.traitee, l);
               if (groupe == 0 && a.produit != null) {
+                final depuis = _rectDe(cLigne);
                 ajouterPourRecette(l, a.produit!, note.titre);
-                etatEcran._amener(a.produit!.id, essais: 4, flash: _Effet.ajout);
+                etatEcran._amener(a.produit!.id, essais: 4, flash: _Effet.ajout, depuis: depuis);
               } else {
                 await etatEcran._regler(l, note, {'t': a.texte, 'n': a.nom, if (a.candidats.isNotEmpty) 'c': [for (final p in a.candidats) p.id]});
               }
@@ -1374,7 +1406,7 @@ class _IngredientsRecette extends StatelessWidget {
                 ),
               ]),
             ),
-          );
+          ));
         }(),
     ]);
   }
@@ -1382,13 +1414,87 @@ class _IngredientsRecette extends StatelessWidget {
 
 enum _Effet { ajout, retrait }
 
+/// Rectangle d'un widget à l'écran (null s'il n'est pas affiché).
+Rect? _rectDe(BuildContext? c) {
+  final r = c != null && c.mounted ? c.findRenderObject() : null;
+  if (r is! RenderBox || !r.hasSize || !r.attached) return null;
+  return r.localToGlobal(Offset.zero) & r.size;
+}
+
+/// 21/12/2026 (Aristide, proposition 3) : étiquette au nom de l'article ajouté qui vole de l'endroit touché (case
+/// d'un panneau, zone de recherche) jusqu'à sa ligne dans la liste, en 0,7 s.
+class _EtiquetteVolante extends StatefulWidget {
+  const _EtiquetteVolante({required this.nom, required this.depuis, required this.vers, required this.fin});
+
+  final String nom;
+  final Rect depuis;
+  final Rect vers;
+  final VoidCallback fin;
+
+  @override
+  State<_EtiquetteVolante> createState() => _EtiquetteVolanteState();
+}
+
+class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
+    ..forward().whenComplete(() {
+      if (mounted) widget.fin();
+    });
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Départ : à gauche de l'endroit touché ; arrivée : sur le nom de la ligne.
+    final a = Offset(widget.depuis.left + 24, widget.depuis.center.dy - 16);
+    final b = Offset(widget.vers.left + 8, widget.vers.center.dy - 16);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, enfant) {
+          final t = Curves.easeInOutCubic.transform(_anim.value);
+          final o = Offset.lerp(a, b, t)!;
+          return Stack(children: [
+            Positioned(
+              left: o.dx,
+              top: o.dy,
+              child: Transform.scale(scale: 1 + 0.15 * math.sin(t * math.pi), alignment: Alignment.centerLeft, child: enfant),
+            ),
+          ]);
+        },
+        child: Material(
+          color: Charte.palette.accentFonce,
+          elevation: 6,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: math.max(120, widget.vers.width - 40)),
+              child: Text('✓ ${widget.nom}',
+                  key: const ValueKey('etiquette-volante'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Charte.texte(16, gras: true, couleur: Charte.blanc)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 21/12/2026 (Aristide) : flash d'une ligne d'article. Ajout : fond de la couleur de la palette qui s'efface en
-/// une demi-seconde. Retrait : fond gris, puis la ligne se replie avant de quitter la liste.
+/// une demi-seconde, à l'arrivée de l'étiquette volante (_EtiquetteVolante). Retrait : deux pulsations de la
+/// couleur foncée de la palette (1,2 s), puis la ligne se replie avant de quitter la liste.
 class _Flash extends StatefulWidget {
   const _Flash({super.key, required this.numero, required this.retrait, required this.child});
 
   static const dureeAjout = Duration(milliseconds: 600);
-  static const dureeRetrait = Duration(milliseconds: 550);
+  static const dureeRetrait = Duration(milliseconds: 1500);
 
   /// Change à chaque nouveau flash (0 : aucun).
   final int numero;
@@ -1428,13 +1534,17 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
             return ColoredBox(
                 color: Color.lerp(Charte.niveau(1), Colors.transparent, Curves.easeIn.transform(t))!, child: enfant);
           }
-          // Retrait : gris plein jusqu'à 60 %, puis repli.
-          final repli = t < 0.6 ? 0.0 : Curves.easeIn.transform((t - 0.6) / 0.4);
+          // Retrait : deux pulsations jusqu'à 80 %, puis repli.
+          const fin = 0.8;
+          final pulsation = t < fin ? math.sin(t / fin * 2 * math.pi - math.pi / 2) * 0.5 + 0.5 : 1.0;
+          final repli = t < fin ? 0.0 : Curves.easeIn.transform((t - fin) / (1 - fin));
           return ClipRect(
             child: Align(
               alignment: Alignment.topCenter,
               heightFactor: 1 - repli,
-              child: ColoredBox(color: const Color(0xFFD9D9D9), child: Opacity(opacity: 1 - repli, child: enfant)),
+              child: ColoredBox(
+                  color: Color.lerp(Colors.transparent, Charte.palette.accent.withValues(alpha: 0.75), pulsation)!,
+                  child: Opacity(opacity: 1 - repli, child: enfant)),
             ),
           );
         },
