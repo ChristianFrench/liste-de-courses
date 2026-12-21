@@ -53,24 +53,29 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   /// 21/12/2026 (Aristide, proposition 3) : à l'ajout, une étiquette au nom de l'article vole de l'endroit touché
   /// jusqu'à sa ligne dans la liste, qui s'allume à l'arrivée.
-  void _voler(String produitId, Rect? depuis) {
-    final vers = _rectDe(_lignes[produitId]?.currentContext);
+  /// Retrait (21/12/2026, Aristide) : l'étiquette part de la ligne, qui se replie, et vole vers l'endroit touché
+  /// (ou vers le haut) en s'effaçant.
+  void _voler(String produitId, Rect? depuis, {bool retrait = false}) {
+    final ligne = _rectDe(_lignes[produitId]?.currentContext);
     final nom = etat.produit(produitId)?.nom;
     final overlay = Overlay.maybeOf(context);
-    if (depuis == null || vers == null || nom == null || overlay == null) return _flasher(produitId);
+    final autre = depuis ?? (retrait && ligne != null ? ligne.translate(0, -140) : null);
+    if (autre == null || ligne == null || nom == null || overlay == null) return _flasher(produitId, retrait: retrait);
     late final OverlayEntry entree;
     entree = OverlayEntry(
       builder: (_) => _EtiquetteVolante(
         nom: nom,
-        depuis: depuis,
-        vers: vers,
+        depuis: retrait ? ligne : autre,
+        vers: retrait ? autre : ligne,
+        retrait: retrait,
         fin: () {
           entree.remove();
-          _flasher(produitId);
+          if (!retrait) _flasher(produitId);
         },
       ),
     );
     overlay.insert(entree);
+    if (retrait) _flasher(produitId, retrait: true);
   }
 
   Liste? get liste => etat.liste(widget.listeId);
@@ -389,7 +394,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                   onTap: () {
                     HapticFeedback.selectionClick();
                     if (dans) {
-                      _retirerEnVue(l, p.id);
+                      _retirerEnVue(l, p.id, depuis: _rectDe(cLigne));
                     } else {
                       final depuis = _rectDe(cLigne);
                       etat.reprendreManquant(l, g);
@@ -796,13 +801,18 @@ class _EcranConstructionState extends State<EcranConstruction> {
     if (etat.ligne(l, p.id) == null) etat.ajouterLigne(l, p.id);
     // Une nouvelle recherche referme les articles proposés d'un secteur.
     setState(() => _proposes = null);
-    _amener(p.id, essais: 4, flash: _Effet.ajout);
     // 04/11/2026 (Aristide) : la promotion se propose aussitôt, dans son volet (« Sans promo » le ferme).
+    // 21/12/2026 (Aristide) : l'étiquette volante part après le choix de la promotion.
     final g = etat.ligne(l, p.id);
     if (avecPromo && EcranConstruction.promoApresRecherche && g != null && g.promotion == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) proposerPromo(context, l, g);
+      _amener(p.id, essais: 4);
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await proposerPromo(context, l, g);
+        if (mounted) _amener(p.id, flash: _Effet.ajout);
       });
+    } else {
+      _amener(p.id, essais: 4, flash: _Effet.ajout);
     }
   }
 
@@ -810,8 +820,8 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// on descend d'abord par estimation, puis on ajuste.
   /// 21/12/2026 (Aristide) : un article décoché dans un panneau (oublié, ingrédient) est d'abord amené à l'écran,
   /// puis retiré un instant après, pour qu'on le voie partir.
-  Future<void> _retirerEnVue(Liste l, String produitId) async {
-    _amener(produitId, essais: 4, flash: _Effet.retrait);
+  Future<void> _retirerEnVue(Liste l, String produitId, {Rect? depuis}) async {
+    _amener(produitId, essais: 4, flash: _Effet.retrait, depuis: depuis);
     // Défilement (≤ 0,35 s) puis flash gris et repli de la ligne (_Flash.dureeRetrait).
     await Future<void>.delayed(const Duration(milliseconds: 350) + _Flash.dureeRetrait);
     _flashs.remove(produitId);
@@ -824,7 +834,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// recherche.
   void _amener(String produitId, {int essais = 1, _Effet? flash, Rect? depuis}) {
     void flasher() {
-      if (flash == _Effet.retrait) return _flasher(produitId, retrait: true);
+      if (flash == _Effet.retrait) return _voler(produitId, depuis, retrait: true);
       if (flash == _Effet.ajout) _voler(produitId, depuis ?? _rectDe(_cleRecherche.currentContext));
     }
 
@@ -861,7 +871,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final g = etat.ligne(l, p.id);
     if (g == null) return;
     HapticFeedback.mediumImpact();
-    _flasher(p.id, retrait: true);
+    _voler(p.id, null, retrait: true);
     Future<void>.delayed(_Flash.dureeRetrait, () {
       _flashs.remove(p.id);
       if (!mounted) return;
@@ -1372,7 +1382,7 @@ class _IngredientsRecette extends StatelessWidget {
             onTap: () async {
               HapticFeedback.selectionClick();
               if (dans != null) {
-                await etatEcran._retirerEnVue(l, dans.id);
+                await etatEcran._retirerEnVue(l, dans.id, depuis: _rectDe(cLigne));
                 return;
               }
               if (note.etat == NoteRecette.aTraiter) etat.marquerRecette(note, NoteRecette.traitee, l);
@@ -1424,9 +1434,11 @@ Rect? _rectDe(BuildContext? c) {
 /// 21/12/2026 (Aristide, proposition 3) : étiquette au nom de l'article ajouté qui vole de l'endroit touché (case
 /// d'un panneau, zone de recherche) jusqu'à sa ligne dans la liste, en 0,7 s.
 class _EtiquetteVolante extends StatefulWidget {
-  const _EtiquetteVolante({required this.nom, required this.depuis, required this.vers, required this.fin});
+  const _EtiquetteVolante(
+      {required this.nom, required this.depuis, required this.vers, required this.fin, this.retrait = false});
 
   final String nom;
+  final bool retrait;
   final Rect depuis;
   final Rect vers;
   final VoidCallback fin;
@@ -1450,8 +1462,8 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
   @override
   Widget build(BuildContext context) {
     // Départ : à gauche de l'endroit touché ; arrivée : sur le nom de la ligne.
-    final a = Offset(widget.depuis.left + 24, widget.depuis.center.dy - 16);
-    final b = Offset(widget.vers.left + 8, widget.vers.center.dy - 16);
+    final a = Offset(widget.depuis.left + (widget.retrait ? 8 : 24), widget.depuis.center.dy - 16);
+    final b = Offset(widget.vers.left + (widget.retrait ? 24 : 8), widget.vers.center.dy - 16);
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _anim,
@@ -1462,7 +1474,14 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
             Positioned(
               left: o.dx,
               top: o.dy,
-              child: Transform.scale(scale: 1 + 0.15 * math.sin(t * math.pi), alignment: Alignment.centerLeft, child: enfant),
+              // Retrait : l'étiquette s'efface sur la fin du vol et rapetisse.
+              child: Opacity(
+                opacity: widget.retrait ? 1 - Curves.easeIn.transform(((t - 0.4) / 0.6).clamp(0, 1)) : 1,
+                child: Transform.scale(
+                    scale: widget.retrait ? 1 - 0.4 * t : 1 + 0.15 * math.sin(t * math.pi),
+                    alignment: Alignment.centerLeft,
+                    child: enfant),
+              ),
             ),
           ]);
         },
@@ -1474,7 +1493,7 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: math.max(120, widget.vers.width - 40)),
-              child: Text('✓ ${widget.nom}',
+              child: Text('${widget.retrait ? '✗' : '✓'} ${widget.nom}',
                   key: const ValueKey('etiquette-volante'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1488,13 +1507,13 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
 }
 
 /// 21/12/2026 (Aristide) : flash d'une ligne d'article. Ajout : fond de la couleur de la palette qui s'efface en
-/// une demi-seconde, à l'arrivée de l'étiquette volante (_EtiquetteVolante). Retrait : deux pulsations de la
-/// couleur foncée de la palette (1,2 s), puis la ligne se replie avant de quitter la liste.
+/// une demi-seconde, à l'arrivée de l'étiquette volante (_EtiquetteVolante). Retrait : la ligne se replie pendant
+/// que son étiquette s'envole et disparaît.
 class _Flash extends StatefulWidget {
   const _Flash({super.key, required this.numero, required this.retrait, required this.child});
 
   static const dureeAjout = Duration(milliseconds: 600);
-  static const dureeRetrait = Duration(milliseconds: 1500);
+  static const dureeRetrait = Duration(milliseconds: 400);
 
   /// Change à chaque nouveau flash (0 : aucun).
   final int numero;
@@ -1534,17 +1553,13 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
             return ColoredBox(
                 color: Color.lerp(Charte.niveau(1), Colors.transparent, Curves.easeIn.transform(t))!, child: enfant);
           }
-          // Retrait : deux pulsations jusqu'à 80 %, puis repli.
-          const fin = 0.8;
-          final pulsation = t < fin ? math.sin(t / fin * 2 * math.pi - math.pi / 2) * 0.5 + 0.5 : 1.0;
-          final repli = t < fin ? 0.0 : Curves.easeIn.transform((t - fin) / (1 - fin));
+          // Retrait : la ligne se replie pendant que son étiquette s'envole.
+          final repli = Curves.easeIn.transform(t);
           return ClipRect(
             child: Align(
               alignment: Alignment.topCenter,
               heightFactor: 1 - repli,
-              child: ColoredBox(
-                  color: Color.lerp(Colors.transparent, Charte.palette.accent.withValues(alpha: 0.75), pulsation)!,
-                  child: Opacity(opacity: 1 - repli, child: enfant)),
+              child: Opacity(opacity: 1 - repli, child: enfant),
             ),
           );
         },
