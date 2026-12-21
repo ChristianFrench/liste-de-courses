@@ -107,7 +107,7 @@ Future<void> _toucher(WidgetTester tester, Finder f) async {
   if (f.evaluate().isEmpty) {
     // Élément pas encore construit : faire défiler la liste verticale jusqu'à lui
     await tester.scrollUntilVisible(f, 150,
-        scrollable: _zonePrincipale());
+        scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
   }
   await tester.ensureVisible(f);
   await tester.pumpAndSettle();
@@ -119,18 +119,8 @@ Future<void> _toucher(WidgetTester tester, Finder f) async {
 
 Future<void> _voir(WidgetTester tester, Finder f) async {
   if (f.evaluate().isNotEmpty) return;
-  await tester.scrollUntilVisible(f, 150, scrollable: _zonePrincipale());
-}
-
-/// La plus haute zone qui défile (20/12/2026 : la préparation a aussi la zone des consignes, au-dessus).
-Finder _zonePrincipale() {
-  final zones = find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical);
-  final hauteurs = [for (final e in zones.evaluate()) (e.findRenderObject() as RenderBox?)?.size.height ?? 0];
-  var i = 0;
-  for (var j = 1; j < hauteurs.length; j++) {
-    if (hauteurs[j] > hauteurs[i]) i = j;
-  }
-  return zones.at(i);
+  await tester.scrollUntilVisible(f, 150,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
 }
 
 Finder _onglet(String libelle) => find.descendant(of: find.byType(BarreOnglets), matching: find.text(libelle));
@@ -233,14 +223,6 @@ void main() {
       expect(html, contains('<b>Emplettes · Magasin 1 · 9 articles</b>'));
       expect(html, contains('<div>3 × Pâtes <span style="color:#c62828">promo'), reason: 'quantité devant, promo en rouge');
       expect(html, isNot(contains('background')), reason: 'sobre (02/11/2026)');
-      // 20/12/2026 (Aristide) : la partie « Consignes » dans le corps du mail.
-      e.commenter(l, 'Pharmacie aussi');
-      expect(texteListe(e, l), contains('\nCONSIGNES\nPharmacie aussi\n'));
-      expect(texteListe(e, l), contains('\nLISTE\n'));
-      expect(htmlListe(e, l), contains('<b>CONSIGNES</b>'));
-      expect(htmlListe(e, l), contains('<i>Pharmacie aussi</i>'));
-      e.commenter(l, '');
-      expect(texteListe(e, l), isNot(contains('CONSIGNES')));
       final autre = e.membres.firstWhere((m) => m.id != e.moi.id);
       e.modifierEmail(autre, 'a@exemple.fr');
       e.modifierEmail(e.moi, 'moi@exemple.fr');
@@ -742,10 +724,7 @@ void main() {
       expect(find.text('Frais'), findsNothing, reason: 'pas de rayons');
       expect(find.byKey(const ValueKey('mode-preparation')), findsNothing);
       expect(find.text('Aperçu'), findsNothing);
-      // 20/12/2026 : sous les parties « Consignes » et « Liste », les premières lignes sont visibles.
-      expect(find.byType(LigneArticle), findsAtLeastNWidgets(l.lignes.length - 2));
-      expect(find.byKey(const ValueKey('partie-consignes')), findsOneWidget);
-      expect(find.byKey(const ValueKey('partie-liste')), findsOneWidget);
+      expect(find.byType(LigneArticle), findsNWidgets(l.lignes.length));
       await _ciblesTactiles(tester);
 
       // 5 : − N + sur la ligne ; à 0 l'article est retiré, « Annuler » le remet
@@ -1029,9 +1008,9 @@ void main() {
       await _accueil(tester);
       await _ouvrirListe(tester, etat.nomListe(l), 'Continuer la préparation');
       final rayons = {for (final g in l.lignes) if (etat.secteurDe(l.magasinId, g.produitId) case final s?) etat.rayon(s.rayonId)!.nom};
-      final premier = etat.rayon(etat.secteurDe(l.magasinId, l.lignes.first.produitId)!.rayonId)!.nom;
-      expect(rayons, contains(premier));
-      expect(find.widgetWithText(TitreGroupe, premier), findsWidgets, reason: 'bandeau du rayon $premier');
+      for (final r in rayons) {
+        expect(find.widgetWithText(TitreGroupe, r), findsWidgets, reason: 'bandeau du rayon $r');
+      }
       final unSecteur = etat.secteurDe(l.magasinId, l.lignes.first.produitId)!;
       expect(find.widgetWithText(TitreGroupe, unSecteur.nom), findsNothing, reason: 'pas de bandeau de secteur');
       // Oubliés et manquants (pas les « pas besoin » ni les achetés), cochés s'ils sont déjà dans la liste.
@@ -1084,8 +1063,7 @@ void main() {
       // 17/11/2026 (Aristide) : le bouton ne change pas la hauteur des bandeaux de secteur.
       final hauteurs = {
         for (final e in find.byType(TitreGroupe).evaluate())
-          if (!(e.widget as TitreGroupe).grand) // pas les titres des parties (20/12/2026)
-            if (e.findRenderObject() case final RenderBox b) b.size.height.round()
+          if (e.findRenderObject() case final RenderBox b) b.size.height.round()
       };
       expect(hauteurs.length, 1, reason: 'bandeaux de hauteurs $hauteurs');
       expect(tester.getSize(bouton).height.round(), hauteurs.single, reason: 'le bouton a la hauteur du bandeau');
@@ -1167,7 +1145,7 @@ void main() {
       expect(find.textContaining('Truc mystère', findRichText: true).hitTestable(), findsOneWidget);
       if (find.text('Non placé').evaluate().isEmpty) {
         await tester.scrollUntilVisible(find.text('Non placé'), -150,
-            scrollable: _zonePrincipale());
+            scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
       }
       expect(find.text('Non placé'), findsOneWidget);
       // Toucher le bandeau : choisir l'article, puis son rayon et son secteur
@@ -1179,7 +1157,8 @@ void main() {
       expect(truc.nom, 'Truc connu', reason: 'le libellé se corrige en le plaçant');
       // Une fois placé, le produit ajouté reste modifiable par l'appui long sur sa ligne
       if (find.byKey(ValueKey('condense-${truc.id}')).evaluate().isEmpty) {
-        await tester.scrollUntilVisible(find.byKey(ValueKey('condense-${truc.id}')), -150, scrollable: _zonePrincipale());
+        await tester.scrollUntilVisible(find.byKey(ValueKey('condense-${truc.id}')), -150,
+            scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
       }
       await tester.longPress(find.byKey(ValueKey('condense-${truc.id}')));
       await tester.pumpAndSettle();
@@ -1419,13 +1398,13 @@ void main() {
       await _ciblesTactiles(tester);
       Etat.instance.commenter(Etat.instance.liste('l3')!, 'Pharmacie aussi');
       await _toucher(tester, find.text('Faire les courses').last);
-      // 20/12/2026 (Aristide) : la consigne texte en haut, dans la partie « Consignes », repliable.
-      expect(find.byKey(const ValueKey('courses-partie-consignes')), findsOneWidget);
+      // Le commentaire s'affiche à l'ouverture, en fenêtre simple
       expect(find.text('Pharmacie aussi'), findsOneWidget);
-      await _toucher(tester, find.byKey(const ValueKey('courses-partie-consignes')));
+      await _fermerVolet(tester);
       expect(find.text('Pharmacie aussi'), findsNothing);
-      await _toucher(tester, find.byKey(const ValueKey('courses-partie-consignes')));
+      await _toucher(tester, find.byTooltip('Commentaire'));
       expect(find.text('Pharmacie aussi'), findsOneWidget);
+      await _fermerVolet(tester);
       expect(find.text('Pause'), findsOneWidget);
       expect(Etat.instance.liste('l3')!.statut, StatutListe.enCours);
     });

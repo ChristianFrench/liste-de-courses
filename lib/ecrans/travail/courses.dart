@@ -20,16 +20,20 @@ class EcranCoursesSecteur extends StatefulWidget {
 /// Toucher une ligne la coche (elle reste à sa place, grisée et barrée) ; toucher son P ou son packaging en montre
 /// le détail ; un appui long propose ses actions.
 class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
-  /// 20/12/2026 (Aristide) : la partie « Consignes » est ouverte à chaque début de courses.
-  @override
-  void initState() {
-    super.initState();
-    Retractables.i.fixer(const ['courses/consignes'], true);
-  }
+  bool _commentaireVu = false;
 
   /// 03/11/2026 (Aristide) : ne montrer que les articles restant à prendre (pas encore cochés).
   static bool _restants = false;
 
+
+  /// Fenêtre simple : se ferme par la poignée ou un appui à côté.
+  Future<void> _commentaire(BuildContext context, String texte) => modale(
+        context,
+        titre: 'Commentaire',
+        oui: null,
+        non: null,
+        contenu: (context, maj) => Text(texte, style: Charte.texte(17)),
+      );
   final _titres = <String, GlobalKey>{};
   bool _place = false;
 
@@ -169,6 +173,13 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
         final aplat = etat.aPlat(l);
         final total = l.lignes.length;
         final commentaire = etat.commentaire(l);
+        // Le commentaire de la liste s'affiche une fois à l'ouverture ; le bouton du titre le remontre.
+        if (commentaire != null && !_commentaireVu) {
+          _commentaireVu = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _commentaire(context, commentaire);
+          });
+        }
         // Secteur où l'on en est : le premier qui a encore un article à cocher.
         final e = etapes.firstWhere((x) => x.lignes.any((g) => !g.coche), orElse: () => etapes.isEmpty ? Etape(null, []) : etapes.last);
         _allerALaReprise(l);
@@ -204,11 +215,12 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
                             child: boutonEnTete(Icons.playlist_add, 'Liste rectificative', _decider),
                           ),
                         ),
+                      if (commentaire != null)
+                        boutonEnTete(Icons.sticky_note_2_outlined, 'Commentaire', () => _commentaire(context, commentaire)),
                     ]),
             ),
-            // 20/12/2026 (Aristide) : pendant les courses, seules les consignes texte apparaissent en haut, dans une
-            // partie repliable (plus de fenêtre à l'ouverture ni de bouton « Commentaire » ; plus de recettes choisies).
-            haut: [if (commentaire != null) ..._consignes(commentaire)],
+            // 17/12/2026 (Aristide) : la liste des recettes choisies en début de liste, fixe au-dessus des articles.
+            haut: [zoneRecettes(context, _recettes(context, l))],
             corps: etapes.isEmpty
                 ? Center(child: Text('La liste est vide.', style: Charte.texte(16)))
                 : avecLoupe(
@@ -271,36 +283,16 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
     });
   }
 
-  /// La partie « Consignes » des courses (20/12/2026) : même bandeau qu'en préparation, puis la consigne texte.
-  List<Widget> _consignes(String texte) {
-    final ouvert = Retractables.i.ouvert('courses/consignes');
+  /// 21/11/2026 (Aristide) : en tête des courses, comme en préparation, les recettes dont les ingrédients sont
+  /// dans cette liste ; les toucher ouvre la recette (rien ne modifie la liste).
+  List<Widget> _recettes(BuildContext context, Liste l) {
+    if (!Nav.avecCuisiner) return const [];
+    final notes = [for (final n in Etat.instance.recettesDeListe(l)) if (n.etat == NoteRecette.traitee) n];
+    if (notes.isEmpty) return const [];
     return [
-      TitreGroupe(
-        key: const ValueKey('courses-partie-consignes'),
-        nom: 'Consignes',
-        grand: true,
-        icone: Icons.assignment_outlined,
-        tailleSigne: 30,
-        fond: Charte.fonceConsignes,
-        ouvert: ouvert,
-        onTap: () => setState(() => Retractables.i.basculer('courses/consignes')),
-      ),
-      if (ouvert)
-        zoneRecettes(context, [
-          Padding(
-            key: const ValueKey('courses-consigne'),
-            padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-            child: Row(children: [
-              SizedBox(
-                  width: LigneConsigne.placeSigne,
-                  height: LigneConsigne.placeSigne,
-                  child: Center(child: Icone(Icons.edit_note, size: LigneConsigne.tailleSigne, color: Charte.cadre))),
-              const SizedBox(width: 10),
-              // Pendant les courses, la consigne se lit en entier (la zone défile au-delà d'un tiers d'écran).
-              Expanded(child: Text(texte, style: Charte.texte(16))),
-            ]),
-          ),
-        ]),
+      BandeauRecettes(cle: 'courses/recettes', lignes: [
+        for (final n in notes) LigneRecetteChoisie(note: n, courses: true, onTap: () => voirRecetteNotee(context, n)),
+      ]),
     ];
   }
 

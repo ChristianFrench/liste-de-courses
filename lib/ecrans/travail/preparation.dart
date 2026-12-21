@@ -47,7 +47,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   @override
   void initState() {
     super.initState();
-    Retractables.i.fixer(const ['preparer/consignes', 'preparer/liste', 'preparer/recettes', 'preparer/manquants'], true);
+    Retractables.i.fixer(const ['preparer/recettes', 'preparer/manquants'], true);
   }
 
   @override
@@ -133,18 +133,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
             Container(height: 1, color: Charte.separateurZone),
             // 17/12/2026 (Aristide) : les recettes choisies restent en haut, hors de la liste qui défile, même après
             // le choix de leurs ingrédients (l'écran descend alors sur le premier ingrédient ajouté).
-            // 20/12/2026 (Aristide) : deux parties repliables, de couleurs différentes : « Consignes » (consigne
-            // libre, recettes choisies, oubliés et manquants), puis « Liste » (les articles).
-            // 20/12/2026 (Aristide) : plus d'orange ; les deux parties ont la couleur de la palette choisie, et ne
-            // diffèrent que par la clarté : « Consignes » plus foncée (`Charte.fonceConsignes`).
-            _titrePartie('consignes', 'Consignes', Icons.assignment_outlined, fond: Charte.fonceConsignes),
-            if (Retractables.i.ouvert('preparer/consignes'))
-              zoneRecettes(context, [_consigneLibre(l), ..._recettesChoisies(l), ..._manquants(l)]),
-            _titrePartie('liste', 'Liste', Icons.shopping_cart_outlined, fond: Charte.palette.accentFonce, nombre: l.lignes.length),
+            zoneRecettes(context, [..._recettesChoisies(l), ..._manquants(l)]),
           ],
-          corps: !Retractables.i.ouvert('preparer/liste')
-              ? const SizedBox.shrink()
-              : l.lignes.isEmpty
+          corps: l.lignes.isEmpty
               ? ListView(children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
@@ -244,36 +235,6 @@ class _EcranConstructionState extends State<EcranConstruction> {
     ];
   }
 
-  /// Titre d'une des deux parties de la préparation (20/12/2026) : bandeau plein de sa couleur, chevron.
-  Widget _titrePartie(String cle, String nom, IconData icone, {required Color fond, int? nombre}) => TitreGroupe(
-        key: ValueKey('partie-$cle'),
-        nom: nom,
-        grand: true,
-        icone: icone,
-        tailleSigne: 30,
-        fond: fond,
-        nombre: nombre,
-        ouvert: Retractables.i.ouvert('preparer/$cle'),
-        onTap: () => setState(() => Retractables.i.basculer('preparer/$cle')),
-      );
-
-  /// La consigne libre de la liste, pour celui qui fait les courses (aussi dans « Liste prête »).
-  Widget _consigneLibre(Liste l) {
-    final texte = etat.commentaire(l);
-    return LigneConsigne(
-      key: const ValueKey('consigne-libre'),
-      onTap: () async {
-        final t = await demanderTexte(context,
-            titre: 'Consigne', libelle: 'Consigne pour les courses', initial: texte ?? '', cleChamp: const ValueKey('champ-consigne'));
-        if (t != null) etat.commenter(l, t);
-      },
-      signe: Icone(Icons.edit_note, size: LigneConsigne.tailleSigne, color: Charte.cadre),
-      texte: TextSpan(
-          text: texte ?? 'Ajouter une consigne',
-          style: texte == null ? Charte.texte(16, couleur: Charte.texteSecondaire) : Charte.texte(16)),
-    );
-  }
-
   Widget _boutonPresentation() => KeyedSubtree(
         key: const ValueKey('bouton-presentation'),
         child: BoutonBasculeIcone(
@@ -295,7 +256,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       BandeauRecettes(
         cle: 'preparer/manquants',
         cleBandeau: const ValueKey('manquants-dernieres-courses'),
-        titre: 'Oubliés et manquants du ${jjmm(etat.dateCourses(derniere))}',
+        titre: 'Oubliés et manquants des courses du ${jjmm(etat.dateCourses(derniere))}',
         icone: Icons.remove_shopping_cart_outlined,
         image: imageCritere('articles-manquants', 40), // icône d'Aristide (20/12/2026)
         lignes: [
@@ -303,7 +264,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
             if (etat.produit(g.produitId) case final p?)
               () {
                 final dans = etat.ligne(l, p.id) != null;
-                return LigneConsigne(
+                return InkWell(
                   key: ValueKey('manquant-${p.id}'),
                   onTap: () {
                     HapticFeedback.selectionClick();
@@ -313,11 +274,23 @@ class _EcranConstructionState extends State<EcranConstruction> {
                       etat.reprendreManquant(l, g);
                     }
                   },
-                  signe: Icon(dans ? Icons.check_box : Icons.check_box_outline_blank,
-                      key: ValueKey('manquant-case-${p.id}-${dans ? 'cochee' : 'vide'}'),
-                      size: LigneConsigne.tailleSigne,
-                      color: dans ? Charte.cadre : Charte.texteSecondaire),
-                  texte: TextSpan(text: [p.nom, if (etat.marque(g.marqueId)?.nom case final mq?) mq].join(' · '), style: Charte.texte(16)),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    child: Row(children: [
+                      Icon(dans ? Icons.check_box : Icons.check_box_outline_blank,
+                          key: ValueKey('manquant-case-${p.id}-${dans ? 'cochee' : 'vide'}'),
+                          size: 22,
+                          color: dans ? Charte.cadre : Charte.texteSecondaire),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                            [p.nom, if (etat.marque(g.marqueId)?.nom case final mq?) mq].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Charte.texte(16)),
+                      ),
+                    ]),
+                  ),
                 );
               }(),
         ],
@@ -356,14 +329,22 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// Un ingrédient coché d'une recette, pas encore dans la liste : à choisir (plusieurs secteurs) ou à placer.
   Widget _ligneARegler(Liste l, NoteRecette n, Map<String, dynamic> x) {
     final choisir = (x['c'] as List?)?.isNotEmpty ?? false;
-    return LigneConsigne(
+    return InkWell(
       key: ValueKey('a-regler-${n.id}-${x['n']}'),
       onTap: () => _regler(l, n, x),
-      signe: imageCritere(choisir ? 'ingredient-a-choisir' : 'ingredient-a-placer', LigneConsigne.tailleSigne),
-      texte: TextSpan(children: [
-        TextSpan(text: '${x['n']}', style: Charte.texte(16)),
-        TextSpan(text: choisir ? '  à choisir' : '  à placer', style: Charte.texte(13, couleur: Charte.cadre)),
-      ]),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(42, 4, 8, 4),
+        child: Row(children: [
+          imageCritere(choisir ? 'ingredient-a-choisir' : 'ingredient-a-placer', 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '${x['n']}', style: Charte.texte(16)),
+              TextSpan(text: choisir ? '  à choisir' : '  à placer', style: Charte.texte(13, couleur: Charte.orange)),
+            ])),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -1148,49 +1129,28 @@ class LigneRecetteChoisie extends StatelessWidget {
       _ => ('recette-a-traiter', '${n.ingredients.length} ingrédient${n.ingredients.length > 1 ? 's' : ''} à ajouter'),
     };
     final ignoree = n.etat == NoteRecette.ignoree;
-    return LigneConsigne(
+    return InkWell(
       key: ValueKey('recette-choisie-${n.id}'),
       onTap: onTap,
       onLongPress: onLongPress,
-      signe: imageCritere(icone, LigneConsigne.tailleSigne),
-      texte: TextSpan(children: [
-        TextSpan(
-            text: n.titre,
-            style: Charte.texte(16, couleur: ignoree ? Charte.texteSecondaire : Charte.encre)
-                .copyWith(decoration: ignoree ? TextDecoration.lineThrough : null)),
-        TextSpan(text: '  $etatTexte', style: Charte.texte(13, couleur: Charte.texteSecondaire)),
-      ]),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(children: [
+          imageCritere(icone, 28),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: n.titre,
+                  style: Charte.texte(16, couleur: ignoree ? Charte.texteSecondaire : Charte.encre)
+                      .copyWith(decoration: ignoree ? TextDecoration.lineThrough : null)),
+              TextSpan(text: '  $etatTexte', style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+            ])),
+          ),
+        ]),
+      ),
     );
   }
-}
-
-/// Une ligne de la partie « Consignes » (20/12/2026, Aristide) : consigne libre, recette choisie, ingrédient à
-/// régler, article oublié ou manquant. Toutes de la même façon : même retrait, icône de même taille dans une
-/// place de même largeur, texte sur deux lignes au plus, coupé par « … » au-delà.
-class LigneConsigne extends StatelessWidget {
-  const LigneConsigne({super.key, required this.signe, required this.texte, this.onTap, this.onLongPress});
-  final Widget signe;
-  final InlineSpan texte;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-
-  static const double tailleSigne = 26;
-  static const double placeSigne = 30;
-  static const int lignesMax = 2;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 5, 8, 5),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            SizedBox(width: placeSigne, height: placeSigne, child: Center(child: signe)),
-            const SizedBox(width: 10),
-            Expanded(child: Text.rich(texte, maxLines: lignesMax, overflow: TextOverflow.ellipsis)),
-          ]),
-        ),
-      );
 }
 
 /// La recette d'une note, dans le catalogue des recettes (null si elle n'y est plus).

@@ -103,10 +103,6 @@ class Charte {
 
   /// Teinte foncée d'une couleur (texte posé sur sa teinte claire).
   static Color fonce(Color c) => Color.lerp(c, const Color(0xFF000000), 0.35)!;
-
-  /// Bandeau « Consignes » de la préparation et des courses (20/12/2026, Aristide) : la couleur de la palette
-  /// choisie, plus foncée que celle de « Liste » (`cadre`) ; seule la clarté les distingue.
-  static Color get fonceConsignes => Color.lerp(palette.accentFonce, const Color(0xFF000000), 0.30)!;
   static Color get fond => palette.fond;
   static Color get fondBandeau => palette.fondBarre;
   static Color get fondSelection => palette.fondSelection;

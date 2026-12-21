@@ -188,49 +188,13 @@ List<(String, List<_LigneMail>)> _groupesListe(Etat etat, Liste l) {
   return [...groupes, if (nonPlaces.isNotEmpty) ('Non placé', nonPlaces)];
 }
 
-/// La partie « Consignes » de la préparation (20/12/2026, Aristide), reprise dans le corps du mail : la consigne
-/// libre, les recettes choisies pour cette liste, les oubliés et manquants des dernières courses (« dans la liste »
-/// quand ils y ont été repris). Chaque bloc : (titre, lignes) ; titre vide = la consigne libre.
-List<(String, List<String>)> _consignesListe(Etat etat, Liste l) {
-  final blocs = <(String, List<String>)>[];
-  final commentaire = etat.commentaire(l);
-  if (commentaire != null && commentaire.trim().isNotEmpty) blocs.add(('', [commentaire.trim()]));
-  final recettes = [
-    for (final n in etat.recettesTraitees(l)) '${n.titre}${n.personnes == null ? '' : ' (pour ${n.personnes} pers.)'}',
-  ];
-  if (recettes.isNotEmpty) blocs.add(('Recettes choisies', recettes));
-  if (etat.manquantsDernieresCourses(l) case (final derniere, final lignes)) {
-    final noms = [
-      for (final g in lignes)
-        if (etat.produit(g.produitId) case final p?)
-          '${[p.nom, if (etat.marque(g.marqueId)?.nom case final mq?) mq].join(' · ')}'
-              '${etat.ligne(l, p.id) != null ? ' (dans la liste)' : ''}',
-    ];
-    if (noms.isNotEmpty) blocs.add(('Oubliés et manquants du ${jjmm(etat.dateCourses(derniere))}', noms));
-  }
-  return blocs;
-}
-
 String _enTeteListe(Etat etat, Liste l) => 'Emplettes · ${etat.magasin(l.magasinId)?.nom ?? ''} · ${l.lignes.length} articles';
 
 /// Texte de la liste (messagerie de l'appareil), groupée comme dans la préparation.
 String texteListe(Etat etat, Liste l) {
   final b = StringBuffer('${_enTeteListe(etat, l)}\n');
-  final consignes = _consignesListe(etat, l);
-  if (consignes.isNotEmpty) {
-    b.write('\nCONSIGNES\n');
-    for (final (titre, lignes) in consignes) {
-      if (titre.isEmpty) {
-        b.write('${lignes.first}\n');
-      } else {
-        b.write('$titre :\n');
-        for (final x in lignes) {
-          b.write('- $x\n');
-        }
-      }
-    }
-    b.write('\nLISTE\n');
-  }
+  final commentaire = etat.commentaire(l);
+  if (commentaire != null) b.write('\n$commentaire\n');
   for (final (titre, lignes) in _groupesListe(etat, l)) {
     b.write(titre.isEmpty ? '\n' : '\n${titre.toUpperCase()}\n');
     for (final x in lignes) {
@@ -247,21 +211,8 @@ String htmlListe(Etat etat, Liste l) {
   // taille en normal, quantité devant le nom ; seule couleur, le rouge des promotions.
   final b = StringBuffer('<div style="font-family:Arial,Helvetica,sans-serif;font-size:small">'
       '<div><b>${_echapper(_enTeteListe(etat, l))}</b></div>');
-  final consignes = _consignesListe(etat, l);
-  if (consignes.isNotEmpty) {
-    b.write('<div><br><b>CONSIGNES</b></div>');
-    for (final (titre, lignes) in consignes) {
-      if (titre.isEmpty) {
-        b.write('<div><i>${_echapper(lignes.first).replaceAll('\n', '<br>')}</i></div>');
-      } else {
-        b.write('<div><u>${_echapper(titre)}</u></div>');
-        for (final x in lignes) {
-          b.write('<div>– ${_echapper(x)}</div>');
-        }
-      }
-    }
-    b.write('<div><br><b>LISTE</b></div>');
-  }
+  final commentaire = etat.commentaire(l);
+  if (commentaire != null) b.write('<div><i>${_echapper(commentaire).replaceAll('\n', '<br>')}</i></div>');
   for (final (titre, lignes) in _groupesListe(etat, l)) {
     b.write(titre.isEmpty ? '<div><br></div>' : '<div><br><b>${_echapper(titre)}</b></div>');
     for (final x in lignes) {
