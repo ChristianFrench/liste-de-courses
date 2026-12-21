@@ -127,6 +127,7 @@ class ChampRecherche extends StatefulWidget {
     this.droite,
     this.largeur,
     this.aide = 'Rechercher un article',
+    this.annonce,
   });
   final Iterable<Produit> Function() produits;
   final void Function(Produit p) onChoix;
@@ -145,6 +146,10 @@ class ChampRecherche extends StatefulWidget {
   /// Largeur du champ ; par défaut, toute la largeur (moins [droite]).
   final double? largeur;
   final String aide;
+
+  /// 21/12/2026 (Aristide) : texte affiché en gras à la place de [aide] juste après un choix (« ✓ Lait »), le
+  /// temps que l'article arrive dans la liste.
+  final String? annonce;
 
   @override
   State<ChampRecherche> createState() => _ChampRechercheState();
@@ -256,10 +261,12 @@ class _ChampRechercheState extends State<ChampRecherche> {
           decoration: InputDecoration(
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 4),
-            hintText: widget.aide,
+            hintText: widget.annonce ?? widget.aide,
             hintMaxLines: 2,
-            hintStyle: Charte.texte(widget.largeur == null && widget.droite == null ? 14 : 17,
-                couleur: Charte.texteSecondaire),
+            hintStyle: widget.annonce != null
+                ? Charte.texte(17, gras: true, couleur: Charte.palette.accentFonce)
+                : Charte.texte(widget.largeur == null && widget.droite == null ? 14 : 17,
+                    couleur: Charte.texteSecondaire),
             prefixIcon: Icone(Icons.search, color: Charte.cadre),
             prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 34),
             // Le micro reste en place pendant la dictée (le texte qui arrive ne doit pas le retirer) ; la croix s'y ajoute.

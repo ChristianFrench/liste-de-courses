@@ -51,6 +51,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   final _cleRecherche = GlobalKey();
 
+  /// Texte de l'étiquette affiché dans la zone de recherche, du choix jusqu'à l'arrivée dans la liste.
+  String? _annonce;
+
   /// 21/12/2026 (Aristide, proposition 3) : à l'ajout, une étiquette au nom de l'article vole de l'endroit touché
   /// jusqu'à sa ligne dans la liste, qui s'allume à l'arrivée.
   /// Retrait (21/12/2026, Aristide) : l'étiquette part de la ligne, qui se replie, et vole vers l'endroit touché
@@ -59,8 +62,11 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final ligne = _rectDe(_lignes[produitId]?.currentContext);
     final nom = etat.produit(produitId)?.nom;
     final overlay = Overlay.maybeOf(context);
-    final autre = depuis ?? (retrait && ligne != null ? ligne.translate(0, -140) : null);
-    if (autre == null || ligne == null || nom == null || overlay == null) return _flasher(produitId, retrait: retrait);
+    final autre = depuis ?? (retrait && ligne != null ? ligne.translate(0, -36) : null);
+    if (autre == null || ligne == null || nom == null || overlay == null) {
+      if (_annonce != null) setState(() => _annonce = null);
+      return _flasher(produitId, retrait: retrait);
+    }
     late final OverlayEntry entree;
     entree = OverlayEntry(
       builder: (_) => _EtiquetteVolante(
@@ -71,6 +77,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         fin: () {
           entree.remove();
           if (!retrait) _flasher(produitId);
+          if (mounted && _annonce != null) setState(() => _annonce = null);
         },
       ),
     );
@@ -157,7 +164,8 @@ class _EcranConstructionState extends State<EcranConstruction> {
               key: ValueKey('recherche-${l.id}'),
               produits: () => etat.produitsVisibles,
               detail: ou,
-              aide: 'Ajouter un article', // raccourci : le bouton des consignes est à droite (21/12/2026)
+              aide: 'Ajouter un article',
+              annonce: _annonce, // raccourci : le bouton des consignes est à droite (21/12/2026)
               onChoix: (p) => _ajouter(l, p, avecPromo: true),
               // « nut » → Pâte à tartiner chocolat · Nutella : l'article générique, avec sa marque.
               onMarque: (p, marque) {
@@ -800,7 +808,10 @@ class _EcranConstructionState extends State<EcranConstruction> {
   void _ajouter(Liste l, Produit p, {bool avecPromo = false}) {
     if (etat.ligne(l, p.id) == null) etat.ajouterLigne(l, p.id);
     // Une nouvelle recherche referme les articles proposés d'un secteur.
-    setState(() => _proposes = null);
+    setState(() {
+      _proposes = null;
+      _annonce = '✓ ${p.nom}';
+    });
     // 04/11/2026 (Aristide) : la promotion se propose aussitôt, dans son volet (« Sans promo » le ferme).
     // 21/12/2026 (Aristide) : l'étiquette volante part après le choix de la promotion.
     final g = etat.ligne(l, p.id);
@@ -809,7 +820,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         await proposerPromo(context, l, g);
-        if (mounted) _amener(p.id, flash: _Effet.ajout);
+        if (mounted) _amener(p.id, essais: 4, flash: _Effet.ajout);
       });
     } else {
       _amener(p.id, essais: 4, flash: _Effet.ajout);
@@ -832,10 +843,20 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// [flash] : null, [_Effet.ajout] ou [_Effet.retrait], joué une fois la ligne à l'écran.
   /// [depuis] : à l'ajout, l'endroit touché (case d'un panneau) d'où part l'étiquette volante ; sinon la zone de
   /// recherche.
-  void _amener(String produitId, {int essais = 1, _Effet? flash, Rect? depuis}) {
+  void _amener(String produitId, {int essais = 1, _Effet? flash, Rect? depuis, bool depuisHaut = false}) {
     void flasher() {
       if (flash == _Effet.retrait) return _voler(produitId, depuis, retrait: true);
       if (flash == _Effet.ajout) _voler(produitId, depuis ?? _rectDe(_cleRecherche.currentContext));
+    }
+
+    // 21/12/2026 (Aristide) : la ligne doit être vraiment visible, pas sous les titres épinglés ni sous le bas de
+    // l'écran ; sinon elle est placée vers le milieu.
+    Future<void> verifier(BuildContext c) async {
+      final ligne = _rectDe(c);
+      final vue = _defilement.hasClients ? _rectDe(_defilement.position.context.notificationContext) : null;
+      if (ligne != null && vue != null && (ligne.top < vue.top + 80 || ligne.bottom > vue.bottom - 8) && c.mounted) {
+        await Scrollable.ensureVisible(c, alignment: 0.45, duration: const Duration(milliseconds: 150));
+      }
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -846,23 +867,32 @@ class _EcranConstructionState extends State<EcranConstruction> {
         final l = liste;
         final s = l == null ? null : etat.secteurDe(l.magasinId, produitId);
         final b = s == null ? null : _bandeaux[s.id]?.currentContext;
-        if (b == null || !b.mounted) {
-          Scrollable.ensureVisible(c, alignment: 0.4, duration: const Duration(milliseconds: 200)).then((_) => flasher());
-          return;
-        }
-        Scrollable.ensureVisible(b, duration: const Duration(milliseconds: 200)).then((_) async {
-          if (mounted && c.mounted) {
-            await Scrollable.ensureVisible(c,
-                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd, duration: const Duration(milliseconds: 150));
+        () async {
+          if (b == null || !b.mounted) {
+            await Scrollable.ensureVisible(c, alignment: 0.4, duration: const Duration(milliseconds: 200));
+          } else {
+            await Scrollable.ensureVisible(b, duration: const Duration(milliseconds: 200));
+            if (mounted && c.mounted) {
+              await Scrollable.ensureVisible(c,
+                  alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                  duration: const Duration(milliseconds: 150));
+            }
           }
-          flasher();
-        });
+          if (mounted && c.mounted) await verifier(c);
+          if (mounted) flasher();
+        }();
         return;
       }
-      if (essais <= 0 || !_defilement.hasClients) return flasher();
+      if (!_defilement.hasClients) return flasher();
       final p = _defilement.position;
+      // Ligne pas encore construite : elle peut être au-dessus comme en dessous. On repart du haut, puis on descend.
+      if (!depuisHaut) {
+        _defilement.jumpTo(0);
+        return _amener(produitId, essais: math.max(essais, 15), flash: flash, depuis: depuis, depuisHaut: true);
+      }
+      if (essais <= 0 || p.pixels >= p.maxScrollExtent) return flasher();
       _defilement.jumpTo((p.pixels + p.viewportDimension * 0.8).clamp(0, p.maxScrollExtent));
-      _amener(produitId, essais: essais - 1, flash: flash, depuis: depuis);
+      _amener(produitId, essais: essais - 1, flash: flash, depuis: depuis, depuisHaut: true);
     });
   }
 
@@ -1448,7 +1478,8 @@ class _EtiquetteVolante extends StatefulWidget {
 }
 
 class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerProviderStateMixin {
-  late final _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
+  // Retrait : léger déplacement et effacement progressif sur 1 s (21/12/2026, Aristide).
+  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1000 : 700))
     ..forward().whenComplete(() {
       if (mounted) widget.fin();
     });
@@ -1468,17 +1499,17 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
       child: AnimatedBuilder(
         animation: _anim,
         builder: (context, enfant) {
-          final t = Curves.easeInOutCubic.transform(_anim.value);
+          final t = (widget.retrait ? Curves.easeOut : Curves.easeInOutCubic).transform(_anim.value);
           final o = Offset.lerp(a, b, t)!;
           return Stack(children: [
             Positioned(
               left: o.dx,
               top: o.dy,
-              // Retrait : l'étiquette s'efface sur la fin du vol et rapetisse.
+              // Retrait : l'étiquette s'efface progressivement.
               child: Opacity(
-                opacity: widget.retrait ? 1 - Curves.easeIn.transform(((t - 0.4) / 0.6).clamp(0, 1)) : 1,
+                opacity: widget.retrait ? 1 - _anim.value : 1,
                 child: Transform.scale(
-                    scale: widget.retrait ? 1 - 0.4 * t : 1 + 0.15 * math.sin(t * math.pi),
+                    scale: widget.retrait ? 1 : 1 + 0.15 * math.sin(t * math.pi),
                     alignment: Alignment.centerLeft,
                     child: enfant),
               ),
