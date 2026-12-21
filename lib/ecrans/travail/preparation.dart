@@ -40,6 +40,15 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// Article signalé après une recherche (fond coloré quelques secondes).
   String? _surligne;
 
+  /// 21/12/2026 (Aristide) : l'article ajouté ou retiré se voit : flash de sa ligne (couleur de la palette à
+  /// l'ajout ; gris puis repli au retrait). Produit → (numéro du flash, retrait).
+  final _flashs = <String, (int, bool)>{};
+  int _numeroFlash = 0;
+
+  void _flasher(String produitId, {bool retrait = false}) {
+    if (mounted) setState(() => _flashs[produitId] = (++_numeroFlash, retrait));
+  }
+
   Liste? get liste => etat.liste(widget.listeId);
 
   /// 20/12/2026 (Aristide) : à chaque ouverture de la préparation, les recettes choisies et les manquants des
@@ -356,7 +365,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                       _retirerEnVue(l, p.id);
                     } else {
                       etat.reprendreManquant(l, g);
-                      _amener(p.id, essais: 4);
+                      _amener(p.id, essais: 4, flash: _Effet.ajout);
                     }
                   },
                   child: Padding(
@@ -462,7 +471,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     etat.reglerIngredient(n, x);
     if (p == null) return;
     ajouterPourRecette(l, p, n.titre);
-    _amener(p.id, essais: 4);
+    _amener(p.id, essais: 4, flash: _Effet.ajout);
   }
 
   Widget _ligneRecette(Liste l, NoteRecette n) {
@@ -497,7 +506,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     if (!mounted || premier == null) return;
     // 21/11/2026 (Aristide) : l'écran va sur le premier ingrédient ajouté, sans le laisser en couleur.
     setState(() => _proposes = null);
-    _amener(premier, essais: 4);
+    _amener(premier, essais: 4, flash: _Effet.ajout);
   }
   /// Secteur dont les articles non commandés sont déployés (un seul à la fois).
   String? _proposes;
@@ -681,7 +690,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     if (!mounted || premier == null) return true;
     // 21/11/2026 (Aristide) : l'écran va sur le premier ingrédient ajouté, sans le laisser en couleur.
     setState(() => _proposes = null);
-    _amener(premier, essais: 4);
+    _amener(premier, essais: 4, flash: _Effet.ajout);
     return true;
   }
 
@@ -758,11 +767,8 @@ class _EcranConstructionState extends State<EcranConstruction> {
   void _ajouter(Liste l, Produit p, {bool avecPromo = false}) {
     if (etat.ligne(l, p.id) == null) etat.ajouterLigne(l, p.id);
     // Une nouvelle recherche referme les articles proposés d'un secteur.
-    setState(() {
-      _surligne = p.id;
-      _proposes = null;
-    });
-    _amener(p.id, essais: 4);
+    setState(() => _proposes = null);
+    _amener(p.id, essais: 4, flash: _Effet.ajout);
     // 04/11/2026 (Aristide) : la promotion se propose aussitôt, dans son volet (« Sans promo » le ferme).
     final g = etat.ligne(l, p.id);
     if (avecPromo && EcranConstruction.promoApresRecherche && g != null && g.promotion == null) {
@@ -770,9 +776,6 @@ class _EcranConstructionState extends State<EcranConstruction> {
         if (mounted) proposerPromo(context, l, g);
       });
     }
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted && _surligne == p.id) setState(() => _surligne = null);
-    });
   }
 
   /// Fait venir la ligne d'un article à l'écran ; si elle n'est pas encore construite (loin dans la liste),
@@ -780,13 +783,20 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// 21/12/2026 (Aristide) : un article décoché dans un panneau (oublié, ingrédient) est d'abord amené à l'écran,
   /// puis retiré un instant après, pour qu'on le voie partir.
   Future<void> _retirerEnVue(Liste l, String produitId) async {
-    _amener(produitId, essais: 4);
-    await Future<void>.delayed(const Duration(milliseconds: 550));
+    _amener(produitId, essais: 4, flash: _Effet.retrait);
+    // Défilement (≤ 0,35 s) puis flash gris et repli de la ligne (_Flash.dureeRetrait).
+    await Future<void>.delayed(const Duration(milliseconds: 350) + _Flash.dureeRetrait);
+    _flashs.remove(produitId);
     if (!mounted || etat.ligne(l, produitId) == null) return;
     etat.basculer(l, produitId);
   }
 
-  void _amener(String produitId, {int essais = 1}) {
+  /// [flash] : null, [_Effet.ajout] ou [_Effet.retrait], joué une fois la ligne à l'écran.
+  void _amener(String produitId, {int essais = 1, _Effet? flash}) {
+    void flasher() {
+      if (flash != null) _flasher(produitId, retrait: flash == _Effet.retrait);
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final c = _lignes[produitId]?.currentContext;
@@ -796,21 +806,22 @@ class _EcranConstructionState extends State<EcranConstruction> {
         final s = l == null ? null : etat.secteurDe(l.magasinId, produitId);
         final b = s == null ? null : _bandeaux[s.id]?.currentContext;
         if (b == null || !b.mounted) {
-          Scrollable.ensureVisible(c, alignment: 0.4, duration: const Duration(milliseconds: 200));
+          Scrollable.ensureVisible(c, alignment: 0.4, duration: const Duration(milliseconds: 200)).then((_) => flasher());
           return;
         }
-        Scrollable.ensureVisible(b, duration: const Duration(milliseconds: 200)).then((_) {
+        Scrollable.ensureVisible(b, duration: const Duration(milliseconds: 200)).then((_) async {
           if (mounted && c.mounted) {
-            Scrollable.ensureVisible(c,
+            await Scrollable.ensureVisible(c,
                 alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd, duration: const Duration(milliseconds: 150));
           }
+          flasher();
         });
         return;
       }
-      if (essais <= 0 || !_defilement.hasClients) return;
+      if (essais <= 0 || !_defilement.hasClients) return flasher();
       final p = _defilement.position;
       _defilement.jumpTo((p.pixels + p.viewportDimension * 0.8).clamp(0, p.maxScrollExtent));
-      _amener(produitId, essais: essais - 1);
+      _amener(produitId, essais: essais - 1, flash: flash);
     });
   }
 
@@ -818,10 +829,16 @@ class _EcranConstructionState extends State<EcranConstruction> {
   void _retirer(Liste l, Produit p) {
     final g = etat.ligne(l, p.id);
     if (g == null) return;
-    final i = l.lignes.indexOf(g);
     HapticFeedback.mediumImpact();
-    etat.quantite(l, p.id, 0);
-    Nav.message(context, '« ${p.nom} » retiré de la liste', annuler: () => etat.remettreLigne(l, g, i));
+    _flasher(p.id, retrait: true);
+    Future<void>.delayed(_Flash.dureeRetrait, () {
+      _flashs.remove(p.id);
+      if (!mounted) return;
+      if (etat.ligne(l, p.id) != g) return setState(() {});
+      final i = l.lignes.indexOf(g);
+      etat.quantite(l, p.id, 0);
+      Nav.message(context, '« ${p.nom} » retiré de la liste', annuler: () => etat.remettreLigne(l, g, i));
+    });
   }
 
   /// Petit bouton − ou + de la ligne.
@@ -842,8 +859,12 @@ class _EcranConstructionState extends State<EcranConstruction> {
   Widget _ligne(Liste l, LigneListe g) {
     final p = etat.produit(g.produitId);
     if (p == null) return const SizedBox.shrink();
-    return LigneArticle(
+    final f = _flashs[p.id];
+    return _Flash(
       key: _lignes.putIfAbsent(p.id, GlobalKey.new),
+      numero: f?.$1 ?? 0,
+      retrait: f?.$2 ?? false,
+      child: LigneArticle(
       cle: ValueKey('condense-${p.id}'),
       ligne: g,
       produit: p,
@@ -871,6 +892,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         ),
         _petitBouton('+', 'Plus', ValueKey('plus-${p.id}'), () => etat.quantite(l, p.id, g.quantite + 1)),
       ]),
+    ),
     );
   }
 
@@ -1325,7 +1347,7 @@ class _IngredientsRecette extends StatelessWidget {
               if (note.etat == NoteRecette.aTraiter) etat.marquerRecette(note, NoteRecette.traitee, l);
               if (groupe == 0 && a.produit != null) {
                 ajouterPourRecette(l, a.produit!, note.titre);
-                etatEcran._amener(a.produit!.id, essais: 4);
+                etatEcran._amener(a.produit!.id, essais: 4, flash: _Effet.ajout);
               } else {
                 await etatEcran._regler(l, note, {'t': a.texte, 'n': a.nom, if (a.candidats.isNotEmpty) 'c': [for (final p in a.candidats) p.id]});
               }
@@ -1356,4 +1378,65 @@ class _IngredientsRecette extends StatelessWidget {
         }(),
     ]);
   }
+}
+
+enum _Effet { ajout, retrait }
+
+/// 21/12/2026 (Aristide) : flash d'une ligne d'article. Ajout : fond de la couleur de la palette qui s'efface en
+/// une demi-seconde. Retrait : fond gris, puis la ligne se replie avant de quitter la liste.
+class _Flash extends StatefulWidget {
+  const _Flash({super.key, required this.numero, required this.retrait, required this.child});
+
+  static const dureeAjout = Duration(milliseconds: 600);
+  static const dureeRetrait = Duration(milliseconds: 550);
+
+  /// Change à chaque nouveau flash (0 : aucun).
+  final int numero;
+  final bool retrait;
+  final Widget child;
+
+  @override
+  State<_Flash> createState() => _FlashState();
+}
+
+class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, value: 1);
+
+  @override
+  void didUpdateWidget(_Flash ancien) {
+    super.didUpdateWidget(ancien);
+    if (widget.numero != ancien.numero && widget.numero > 0) {
+      _anim.duration = widget.retrait ? _Flash.dureeRetrait : _Flash.dureeAjout;
+      _anim.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _anim,
+        child: widget.child,
+        builder: (context, enfant) {
+          final t = _anim.value;
+          if (t >= 1 && !widget.retrait) return enfant!;
+          if (!widget.retrait) {
+            return ColoredBox(
+                color: Color.lerp(Charte.niveau(1), Colors.transparent, Curves.easeIn.transform(t))!, child: enfant);
+          }
+          // Retrait : gris plein jusqu'à 60 %, puis repli.
+          final repli = t < 0.6 ? 0.0 : Curves.easeIn.transform((t - 0.6) / 0.4);
+          return ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1 - repli,
+              child: ColoredBox(color: const Color(0xFFD9D9D9), child: Opacity(opacity: 1 - repli, child: enfant)),
+            ),
+          );
+        },
+      );
 }
