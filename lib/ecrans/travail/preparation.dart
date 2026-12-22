@@ -51,6 +51,52 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   final _cleRecherche = GlobalKey();
 
+  /// Éléments montrés par la visite guidée (aide dynamique, 22/12/2026).
+  final _cleVisite = {for (final n in ['recette', 'recettes', 'oublies', 'presentation', 'tri', 'prete']) n: GlobalKey()};
+
+  /// Aide dynamique : visite guidée de la préparation, sur l'écran réel (essai dans la démo, 22/12/2026).
+  void _visite(Liste l) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_panneau != null) setState(() => _panneau = null);
+    // Premier bandeau et première ligne visibles de la liste.
+    GlobalKey? bandeau, ligne;
+    for (final k in _bandeaux.values) {
+      final r = _rectDe(k.currentContext);
+      if (r != null && (bandeau == null || r.top < _rectDe(bandeau.currentContext)!.top)) bandeau = k;
+    }
+    for (final g in l.lignes) {
+      final k = _lignes[g.produitId];
+      final r = _rectDe(k?.currentContext);
+      if (k != null && r != null && (ligne == null || r.top < _rectDe(ligne.currentContext)!.top)) ligne = k;
+    }
+    final parRayon = EcranConstruction.parRayon;
+    lancerVisite(context, [
+      EtapeVisite(_cleRecherche, 'Ajouter un article',
+          'Tapez trois lettres, puis touchez l\'article : une étiquette à son nom vole jusqu\'à sa place dans la liste. '
+          'Absent du catalogue ? « Créer » l\'ajoute.'),
+      EtapeVisite(_cleVisite['recettes']!, 'Recettes choisies',
+          'Les recettes notées pour cette liste. Touchez-en une pour déplier ses ingrédients, puis cochez ceux à acheter.'),
+      EtapeVisite(_cleVisite['oublies']!, 'Oubliés et manquants',
+          'Ce qui n\'a pas été pris aux dernières courses dans ce magasin. Cochez pour le reprendre. '
+          'La pastille rouge signale qu\'il y a quelque chose à voir.'),
+      EtapeVisite(_cleVisite['recette']!, 'Ajouter une recette',
+          'Choisissez une recette du catalogue ou collez son texte : ses ingrédients s\'ajoutent, rangés à leur place.'),
+      EtapeVisite(_cleVisite['presentation']!, parRayon ? 'Par rayon' : 'Par secteur',
+          'Regroupe les articles par rayon ou par secteur, au choix.'),
+      EtapeVisite(_cleVisite['tri']!, 'Ordre', 'L\'ordre du parcours du magasin, ou l\'ordre alphabétique.'),
+      if (bandeau != null)
+        EtapeVisite(bandeau, parRayon ? 'Un rayon' : 'Un secteur',
+            '${parRayon ? 'Ses articles, par secteur puis de A à Z. ' : ''}'
+            '« Autres produits » propose ce que vous achetez d\'habitude ici, puis le reste.'),
+      if (ligne != null)
+        EtapeVisite(ligne, 'Un article',
+            '− et + règlent la quantité ; à 0, il est retiré. Touchez la ligne pour la marque, la promotion, le '
+            'packaging ou une consigne.'),
+      EtapeVisite(_cleVisite['prete']!, 'Liste prête',
+          'Quand tout y est : un commentaire, l\'envoi par mail, et la liste part dans les courses.'),
+    ], aideTexte: () => montrerAide(context, etat.nomListe(l), Aides.preparation));
+  }
+
   /// Articles dont l'étiquette volante n'est pas encore arrivée : leur ligne est sans libellé (22/12/2026).
   final _enVol = <String>{};
 
@@ -135,10 +181,14 @@ class _EcranConstructionState extends State<EcranConstruction> {
             sousTitre: '${simple ? 'Liste simple · ' : ''}$n article${n > 1 ? 's' : ''} · '
                 '${etat.coursesPrevues(l).isEmpty ? etat.creeeLe(l) : etat.coursesPrevues(l)}',
             aide: simple ? Aides.listeSimple : Aides.preparation,
+            // 22/12/2026 (Aristide) : essai de l'aide dynamique, dans la démo et sur la préparation seulement.
+            onAide: demonstration && !simple ? () => _visite(l) : null,
             // 15/11/2026 (Aristide) : bouton « Recette » en bas à droite de l'en-tête (toutes les versions depuis le 17/11/2026).
             droite: EcranConstruction.recettes
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
                     KeyedSubtree(
+                      key: _cleVisite['recette'],
+                      child: KeyedSubtree(
                       key: const ValueKey('bouton-recette'),
                       child: _BoutonBascule(
                         actif: false,
@@ -146,6 +196,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
                         libelle: 'Ajouter les ingrédients d\'une recette',
                         onTap: () => _recette(l),
                       ),
+                    ),
                     ),
                     _boutonPresentation(),
                     _boutonAlphabetique(),
@@ -187,9 +238,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
                 _ajouter(l, p);
               },
               droite: Row(mainAxisSize: MainAxisSize.min, children: [
-                _boutonPanneau(l, 'recettes'),
+                KeyedSubtree(key: _cleVisite['recettes'], child: _boutonPanneau(l, 'recettes')),
                 const SizedBox(width: 6),
-                _boutonPanneau(l, 'oublies'),
+                KeyedSubtree(key: _cleVisite['oublies'], child: _boutonPanneau(l, 'oublies')),
               ]),
             ),
             ),
@@ -253,7 +304,11 @@ class _EcranConstructionState extends State<EcranConstruction> {
                         ],
                 ),
                 ),
-          bas: [BarreAction(boutons: [Bouton(texte: 'Liste prête', icone: Icons.check, plein: true, onTap: () => _valider(l))])],
+          bas: [
+            KeyedSubtree(
+                key: _cleVisite['prete'],
+                child: BarreAction(boutons: [Bouton(texte: 'Liste prête', icone: Icons.check, plein: true, onTap: () => _valider(l))])),
+          ],
         );
       },
     );
@@ -390,6 +445,8 @@ class _EcranConstructionState extends State<EcranConstruction> {
   }
 
   Widget _boutonPresentation() => KeyedSubtree(
+      key: _cleVisite['presentation'],
+      child: KeyedSubtree(
         key: const ValueKey('bouton-presentation'),
         child: BoutonBasculeIcone(
           actif: !EcranConstruction.parRayon,
@@ -397,7 +454,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
           libelle: EcranConstruction.parRayon ? 'Présenter par secteur' : 'Présenter par rayon',
           onTap: () => setState(() => EcranConstruction.parRayon = !EcranConstruction.parRayon),
         ),
-      );
+      ));
 
   /// 20/12/2026 (Aristide) : à la manière des recettes choisies, les articles oubliés et manquants aux dernières courses
   /// dans le magasin de la liste, cochés s'ils sont déjà dans la liste en cours ; cocher en ajoute un (avec sa
@@ -455,6 +512,8 @@ class _EcranConstructionState extends State<EcranConstruction> {
   }
 
   Widget _boutonAlphabetique() => KeyedSubtree(
+      key: _cleVisite['tri'],
+      child: KeyedSubtree(
         key: const ValueKey('bouton-alphabetique'),
         child: BoutonBasculeIcone(
           actif: EcranConstruction.alphabetique,
@@ -462,7 +521,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
           libelle: EcranConstruction.alphabetique ? 'Ordre du catalogue' : 'Par ordre alphabétique',
           onTap: () => setState(() => EcranConstruction.alphabetique = !EcranConstruction.alphabetique),
         ),
-      );
+      ));
 
   /// « Recettes choisies » (21/11/2026, Aristide) : en tête de la liste, sous la forme des secteurs, une ligne
   /// par recette de la note préparée du foyer : à traiter (toucher : ses ingrédients notés, pré-cochés), traitée

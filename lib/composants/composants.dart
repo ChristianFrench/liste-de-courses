@@ -9,6 +9,7 @@ import '../donnees/affichage.dart';
 
 export 'entete.dart';
 export 'recherche.dart';
+export 'visite_guidee.dart';
 
 // Composants réutilisables (spécification IHM, chapitre 5).
 

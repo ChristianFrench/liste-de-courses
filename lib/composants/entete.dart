@@ -25,6 +25,7 @@ class EnTeteFenetre extends StatelessWidget {
     this.actions = const [],
     this.droite,
     this.aide,
+    this.onAide,
     this.onAppuiLong,
     this.onRetour,
   });
@@ -52,6 +53,9 @@ class EnTeteFenetre extends StatelessWidget {
 
   /// Texte d'aide de la fenêtre (« ? ») ; par défaut l'aide générale.
   final String? aide;
+
+  /// Aide dynamique (visite guidée, 22/12/2026) : remplace l'aide en texte du « ? » quand elle est fournie.
+  final VoidCallback? onAide;
   final VoidCallback? onAppuiLong;
 
   /// Hauteur d'un bouton de l'en-tête (deuxième ligne).
@@ -112,10 +116,10 @@ class EnTeteFenetre extends StatelessWidget {
                         key: const ValueKey('titre-actions'),
                         borderRadius: BorderRadius.circular(8),
                         onTap: () => actions.isEmpty
-                            ? montrerAide(context, titre, aide ?? Aides.generale)
+                            ? (onAide ?? () => montrerAide(context, titre, aide ?? Aides.generale))()
                             : menuActions(context, titre: titre, actions: [
                                 ...actions,
-                                ActionLigne(Icons.help_outline, 'Aide', () => montrerAide(context, titre, aide ?? Aides.generale)),
+                                ActionLigne(Icons.help_outline, 'Aide', onAide ?? () => montrerAide(context, titre, aide ?? Aides.generale)),
                               ]),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -140,7 +144,7 @@ class EnTeteFenetre extends StatelessWidget {
                 if (EnTeteFenetre.chercherRecette case final f?)
                   boutonEnTete(Icons.restaurant_menu_outlined, 'Chercher une recette', () => f(context)),
                 const BoutonSynchro(),
-                boutonEnTete(Icons.help_outline, 'Aide', () => montrerAide(context, titre, aide ?? Aides.generale)),
+                boutonEnTete(Icons.help_outline, 'Aide', onAide ?? () => montrerAide(context, titre, aide ?? Aides.generale)),
               ],
             ),
             Row(
