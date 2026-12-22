@@ -51,6 +51,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   final _cleRecherche = GlobalKey();
 
+  /// Articles dont l'étiquette volante n'est pas encore arrivée : leur ligne est sans libellé (22/12/2026).
+  final _enVol = <String>{};
+
   /// Texte de l'étiquette affiché dans la zone de recherche, du choix jusqu'à l'arrivée dans la liste.
   String? _annonce;
 
@@ -64,6 +67,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final overlay = Overlay.maybeOf(context);
     final autre = depuis ?? (retrait && ligne != null ? ligne.translate(0, -36) : null);
     if (autre == null || ligne == null || nom == null || overlay == null) {
+      _enVol.remove(produitId);
       if (_annonce != null) setState(() => _annonce = null);
       return _flasher(produitId, retrait: retrait);
     }
@@ -76,6 +80,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         retrait: retrait,
         fin: () {
           entree.remove();
+          _enVol.remove(produitId);
           if (!retrait) _flasher(produitId);
           if (mounted && _annonce != null) setState(() => _annonce = null);
         },
@@ -815,6 +820,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     setState(() {
       _proposes = null;
       _annonce = '✓ ${p.nom}';
+      _enVol.add(p.id);
     });
     // 04/11/2026 (Aristide) : la promotion se propose aussitôt, dans son volet (« Sans promo » le ferme).
     // 21/12/2026 (Aristide) : l'étiquette volante part après le choix de la promotion.
@@ -848,6 +854,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   /// [depuis] : à l'ajout, l'endroit touché (case d'un panneau) d'où part l'étiquette volante ; sinon la zone de
   /// recherche.
   void _amener(String produitId, {int essais = 1, _Effet? flash, Rect? depuis, bool depuisHaut = false}) {
+    if (flash == _Effet.ajout) _enVol.add(produitId);
     void flasher() {
       if (flash == _Effet.retrait) return _voler(produitId, depuis, retrait: true);
       if (flash == _Effet.ajout) _voler(produitId, depuis ?? _rectDe(_cleRecherche.currentContext));
@@ -944,6 +951,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       ligne: g,
       produit: p,
       surligne: _surligne == p.id,
+      sansLibelle: _enVol.contains(p.id),
       onPromo: () => proposerPromo(context, l, g),
       onTap: () => ouvrirFeuillePromotion(context, l, g),
       onDetail: () => ouvrirFeuillePromotion(context, l, g),

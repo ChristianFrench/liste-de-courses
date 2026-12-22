@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.ContentValues
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -93,6 +95,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == ACTION_INSTALLATION) return suiteInstallation(intent)
         setIntent(intent)
         val chemin = copier(intent) ?: return
         val c = canal
@@ -108,13 +111,47 @@ class MainActivity : FlutterActivity() {
                 startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                 return "autorisation"
             }
-            val uri = FileProvider.getUriForFile(this, "$packageName.tickets", File(chemin))
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            // 22/12/2026 (Aristide : « la mise à jour ne marche pas car l'application est active ») : installation
+            // par une session de PackageInstaller (et non plus en confiant le fichier à une autre application) :
+            // Android remplace l'application en cours et la ferme lui-même au moment de l'installation.
+            val installateur = packageManager.packageInstaller
+            val parametres = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            parametres.setAppPackageName(packageName)
+            if (Build.VERSION.SDK_INT >= 31) {
+                parametres.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            val numero = installateur.createSession(parametres)
+            installateur.openSession(numero).use { session ->
+                val fichier = File(chemin)
+                session.openWrite("emplettes.apk", 0, fichier.length()).use { sortie ->
+                    fichier.inputStream().use { it.copyTo(sortie) }
+                    session.fsync(sortie)
+                }
+                val retour = Intent(this, MainActivity::class.java).setAction(ACTION_INSTALLATION)
+                val drapeaux = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                session.commit(PendingIntent.getActivity(this, numero, retour, drapeaux).intentSender)
+            }
             "ok"
         } catch (e: Exception) {
             "erreur : ${e.message}"
         }
+    }
+
+    // Réponse de PackageInstaller : confirmation à demander à l'utilisateur, ou échec à signaler.
+    private fun suiteInstallation(intent: Intent) {
+        val etat = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (etat == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            @Suppress("DEPRECATION")
+            val confirmer = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+            startActivity(confirmer.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else if (etat != PackageInstaller.STATUS_SUCCESS) {
+            val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "code $etat"
+            android.widget.Toast.makeText(this, "Mise à jour non installée : $message", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    companion object {
+        private const val ACTION_INSTALLATION = "fr.listecourses.INSTALLATION"
     }
 
     // Ticket rangé dans les fichiers de l'application : prêté au lecteur de PDF (FileProvider

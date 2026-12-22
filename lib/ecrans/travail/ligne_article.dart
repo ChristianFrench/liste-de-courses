@@ -18,6 +18,7 @@ class LigneArticle extends StatelessWidget {
     this.manquant = false,
     this.pasBesoin = false,
     this.surligne = false,
+    this.sansLibelle = false,
     this.caseCourse = false,
     this.onPromo,
     this.onCase,
@@ -47,6 +48,9 @@ class LigneArticle extends StatelessWidget {
   /// « Pas besoin » (24/11/2026, Aristide) : inutile à l'achat cette fois ; nom gris barré, case avec un tiret.
   final bool pasBesoin;
   final bool surligne;
+
+  /// 22/12/2026 (Aristide) : ligne créée sans libellé, qui apparaît à l'arrivée de l'étiquette volante.
+  final bool sansLibelle;
 
   /// Pendant les courses : case cochée (un appui) ou croix rouge (manquant, double appui).
   final bool caseCourse;
@@ -148,7 +152,10 @@ class LigneArticle extends StatelessWidget {
               const SizedBox(width: 4),
             ],
             Expanded(
-              child: Text.rich(
+              child: AnimatedOpacity(
+                opacity: sansLibelle ? 0 : 1,
+                duration: Duration(milliseconds: sansLibelle ? 0 : 150),
+                child: Text.rich(
                 TextSpan(text: produit.nom, style: styleNom, children: [
                   // 13/11/2026 (Aristide) : la marque choisie se voit sur la ligne (« Lait demi-écrémé · Lactel »).
                   if (Etat.instance.marque(g.marqueId) case final m? when !produit.nom.toLowerCase().contains(m.nom.toLowerCase()))
@@ -157,6 +164,7 @@ class LigneArticle extends StatelessWidget {
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+              ),
               ),
             ),
             // 21/11/2026 (Aristide) : pendant les courses, une icône signale la consigne ; la toucher l'affiche.

@@ -29,8 +29,23 @@ Future<String> telechargerEtInstaller(Uri url, String nom, Map<String, String> e
     return await canal.invokeMethod<String>('installerApk', fichier.path) ?? 'erreur';
   }
   if (Platform.isWindows) {
-    // L'installateur ferme l'application (CloseApplications=force), la remplace et la rouvre.
-    await Process.start(fichier.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], mode: ProcessStartMode.detached);
+    // L'installateur remplace l'application et la rouvre. 22/12/2026 (Aristide : « la mise à jour ne marche pas
+    // car l'application est active ») : il n'est lancé qu'une fois l'application fermée (PowerShell attend la fin
+    // de ce processus), avec fermeture forcée en secours.
+    final chemin = fichier.path.replaceAll("'", "''");
+    await Process.start(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-WindowStyle',
+          'Hidden',
+          '-Command',
+          "Wait-Process -Id $pid -Timeout 30 -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; "
+              "Start-Process -FilePath '$chemin' -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART',"
+              "'/CLOSEAPPLICATIONS','/FORCECLOSEAPPLICATIONS'",
+        ],
+        mode: ProcessStartMode.detached);
     exit(0);
   }
   return 'système non pris en charge';
