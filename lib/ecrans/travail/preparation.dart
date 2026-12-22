@@ -265,6 +265,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final etapes = etat.etapes(l, null, ordreBase: secteursOrdreCatalogue(etat));
     final ordre = <String>[];
     final lignes = <String, List<LigneListe>>{};
+    final secteursDe = <String, List<Etape>>{};
     Etape? nonPlace;
     for (final x in etapes) {
       final r = x.secteur?.rayonId;
@@ -273,11 +274,22 @@ class _EcranConstructionState extends State<EcranConstruction> {
         continue;
       }
       if (!lignes.containsKey(r)) ordre.add(r);
-      (lignes[r] ??= []).addAll(x.lignes);
+      (secteursDe[r] ??= []).add(x);
+      lignes[r] ??= [];
     }
     if (EcranConstruction.alphabetique) {
       String nom(String id) => normaliser(etat.rayon(id)?.nom ?? '');
       ordre.sort((a, b) => nom(a).compareTo(nom(b)));
+    }
+    // 22/12/2026 (Aristide) : dans un rayon, les articles par secteur (ordre du parcours, ou A→Z), puis par ordre
+    // alphabétique dans chaque secteur : les fruits de A à Z, puis les légumes de A à Z.
+    String nomProduit(LigneListe g) => normaliser(etat.produit(g.produitId)?.nom ?? '');
+    for (final r in ordre) {
+      final secteurs = secteursDe[r]!;
+      if (EcranConstruction.alphabetique) secteurs.sort((a, b) => normaliser(a.nom).compareTo(normaliser(b.nom)));
+      for (final x in secteurs) {
+        lignes[r]!.addAll([...x.lignes]..sort((a, b) => nomProduit(a).compareTo(nomProduit(b))));
+      }
     }
     return [
       for (final r in ordre)

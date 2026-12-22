@@ -170,10 +170,21 @@ List<(String, List<_LigneMail>)> _groupesListe(Etat etat, Liste l) {
   if (parRayon) {
     final parRayonId = <String, List<_LigneMail>>{};
     final rayons = <String>[];
+    // 22/12/2026 (Aristide) : dans un rayon, par secteur (ordre du catalogue, ou A→Z), puis les articles de A à Z.
+    final secteursRayon = <String, List<String>>{};
     for (final id in secteurs) {
       final r = etat.secteur(id)?.rayonId ?? '';
       if (!parRayonId.containsKey(r)) rayons.add(r);
-      (parRayonId[r] ??= []).addAll(parSecteur[id]!);
+      parRayonId[r] ??= [];
+      (secteursRayon[r] ??= []).add(id);
+    }
+    String nomSecteur(String id) => normaliser(etat.secteur(id)?.nom ?? '');
+    for (final r in rayons) {
+      final ss = secteursRayon[r]!;
+      if (alpha) ss.sort((a, b) => nomSecteur(a).compareTo(nomSecteur(b)));
+      for (final id in ss) {
+        parRayonId[r]!.addAll([...parSecteur[id]!]..sort((a, b) => normaliser(a.nom).compareTo(normaliser(b.nom))));
+      }
     }
     String nom(String r) => etat.rayon(r)?.nom ?? '';
     if (alpha) rayons.sort((a, b) => normaliser(nom(a)).compareTo(normaliser(nom(b))));
