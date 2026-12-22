@@ -1,0 +1,21 @@
+# Dépose la maquette de la console web d'administration sur le serveur OVH (https://<domaine>/maquette-admin/),
+# sans compiler l'application (22/12/2026). La maquette est aussi dans docs/, donc reprise par chaque publication du site.
+name: maquette-admin
+on: workflow_dispatch
+jobs:
+  depot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          VPS_HOTE: ${{ secrets.VPS_HOTE }}
+          VPS_CLE_DEPLOIEMENT: ${{ secrets.VPS_CLE_DEPLOIEMENT }}
+        run: |
+          set -e
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_CLE_DEPLOIEMENT" > ~/.ssh/deploiement && chmod 600 ~/.ssh/deploiement
+          rsync -rlz --delete -e "ssh -i $HOME/.ssh/deploiement -o StrictHostKeyChecking=accept-new" \
+            docs/maquette-admin/ "deploiement@$VPS_HOTE:maquette-admin/"
+          rm -f ~/.ssh/deploiement
+          echo "$(curl -s -o /dev/null -w '%{http_code}' "https://$VPS_HOTE/maquette-admin/") https://$VPS_HOTE/maquette-admin/"
+          curl -fsS "https://$VPS_HOTE/maquette-admin/" | grep -c 'MAQUETTE'
