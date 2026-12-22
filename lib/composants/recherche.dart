@@ -128,6 +128,7 @@ class ChampRecherche extends StatefulWidget {
     this.largeur,
     this.aide = 'Rechercher un article',
     this.annonce,
+    this.onFocus,
   });
   final Iterable<Produit> Function() produits;
   final void Function(Produit p) onChoix;
@@ -147,9 +148,12 @@ class ChampRecherche extends StatefulWidget {
   final double? largeur;
   final String aide;
 
-  /// 21/12/2026 (Aristide) : texte affiché en gras à la place de [aide] juste après un choix (« ✓ Lait »), le
+  /// 21/12/2026 (Aristide) : texte affiché (style de l'aide, 22/12/2026) à la place de [aide] juste après un choix (« ✓ Lait »), le
   /// temps que l'article arrive dans la liste.
   final String? annonce;
+
+  /// Appelé quand le champ prend le focus (22/12/2026 : la préparation replie ses panneaux).
+  final VoidCallback? onFocus;
 
   @override
   State<ChampRecherche> createState() => _ChampRechercheState();
@@ -173,6 +177,14 @@ class _ChampRechercheState extends State<ChampRecherche> {
 
   /// Défilement de la liste des trouvés (sa barre reste visible : il y a d'autres articles plus bas).
   final _defile = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) widget.onFocus?.call();
+    });
+  }
 
   void _fini() {
     _texte.clear();
@@ -263,10 +275,8 @@ class _ChampRechercheState extends State<ChampRecherche> {
             contentPadding: const EdgeInsets.symmetric(vertical: 4),
             hintText: widget.annonce ?? widget.aide,
             hintMaxLines: 2,
-            hintStyle: widget.annonce != null
-                ? Charte.texte(17, gras: true, couleur: Charte.palette.accentFonce)
-                : Charte.texte(widget.largeur == null && widget.droite == null ? 14 : 17,
-                    couleur: Charte.texteSecondaire),
+            hintStyle: Charte.texte(widget.largeur == null && widget.droite == null ? 14 : 17,
+                couleur: Charte.texteSecondaire),
             prefixIcon: Icone(Icons.search, color: Charte.cadre),
             prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 34),
             // Le micro reste en place pendant la dictée (le texte qui arrive ne doit pas le retirer) ; la croix s'y ajoute.

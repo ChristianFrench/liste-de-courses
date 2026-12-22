@@ -123,6 +123,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
         }
 
         return PageBase(
+          clavierParDessus: true,
           entete: EnTeteFenetre(
             retour: true,
             titre: etat.nomListe(l),
@@ -165,7 +166,10 @@ class _EcranConstructionState extends State<EcranConstruction> {
               produits: () => etat.produitsVisibles,
               detail: ou,
               aide: 'Ajouter un article',
-              annonce: _annonce, // raccourci : le bouton des consignes est à droite (21/12/2026)
+              annonce: _annonce,
+              onFocus: () {
+                if (_panneau != null) setState(() => _panneau = null);
+              }, // raccourci : le bouton des consignes est à droite (21/12/2026)
               onChoix: (p) => _ajouter(l, p, avecPromo: true),
               // « nut » → Pâte à tartiner chocolat · Nutella : l'article générique, avec sa marque.
               onMarque: (p, marque) {

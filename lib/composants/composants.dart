@@ -18,8 +18,17 @@ BorderSide get _bordZone => BorderSide(color: Charte.separateurZone, width: Char
 
 /// Squelette commun à tous les écrans : en-tête, contenu, puis éléments du bas.
 class PageBase extends StatefulWidget {
-  const PageBase({super.key, required this.entete, required this.corps, this.haut = const [], this.bas = const []});
+  const PageBase(
+      {super.key,
+      required this.entete,
+      required this.corps,
+      this.haut = const [],
+      this.bas = const [],
+      this.clavierParDessus = false});
   final Widget entete;
+
+  /// 22/12/2026 (Aristide) : le clavier recouvre le bas de l'écran sans rien déplacer (préparation).
+  final bool clavierParDessus;
   final List<Widget> haut;
   final Widget corps;
   final List<Widget> bas;
@@ -33,6 +42,7 @@ class _PageBaseState extends State<PageBase> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Charte.fond,
+      resizeToAvoidBottomInset: !widget.clavierParDessus,
       // 26/11/2026 (Aristide) : comme sur l'accueil, la photo de l'en-tête passe sous la barre d'état d'Android
       // (icônes blanches sur l'image assombrie) au lieu d'un fond gris.
       body: SafeArea(
