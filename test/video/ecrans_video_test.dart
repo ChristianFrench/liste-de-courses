@@ -174,32 +174,26 @@ void main() {
         await tester.tapAt(const Offset(195, 20));
         await tester.pumpAndSettle();
       });
-      // 27/11/2026 : la recette notée, en tête de la liste : un appui, ses ingrédients cochés, « Ajouter à la liste »
-      // (puis retirés, pour la suite de la vidéo).
+      // 22/12/2026 (1.0.4) : le bouton des recettes ouvre leur volet ; un appui sur la quiche déplie ses
+      // ingrédients ; un appui sur un ingrédient l'ajoute (étiquette volante), puis retirés pour la suite.
       await _essayer('Recette notée', () async {
         final avant = [...semaine.lignes];
-        final quiche = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('recette-choisie-'));
-        if (!Retractables.i.ouvert('preparer/recettes')) Retractables.i.basculer('preparer/recettes');
+        position('bouton-recettes', find.byKey(const ValueKey('bouton-recettes')));
+        await _toucher(tester, find.byKey(const ValueKey('bouton-recettes')));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
         await tester.pumpAndSettle();
-        debugPrint('RECETTES ${quiche.evaluate().length} ${Retractables.i.ouvert('preparer/recettes')}');
-        await tester.scrollUntilVisible(find.byKey(const ValueKey('recettes-choisies')), -300,
-            scrollable: find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).first);
-        await tester.pumpAndSettle();
-        await tester.drag(find.byKey(const ValueKey('recettes-choisies')), const Offset(0, 400));
-        await tester.pumpAndSettle();
-        final lignesRecette = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('recette-choisie-'));
-        debugPrint('RECETTES lignes ${lignesRecette.evaluate().length} bandeaux ${find.byKey(const ValueKey('recettes-choisies')).evaluate().length}');
         await _capture('v23 Recette-choisie');
+        final quiche = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('recette-choisie-'));
         position('quiche', quiche.first);
         await _toucher(tester, quiche.first);
         await _capture('v23 Ingredients');
-        position('ajouter', find.text('Ajouter à la liste'));
-        await _toucher(tester, find.text('Ajouter à la liste'));
-        await tester.pump(const Duration(seconds: 1));
+        final vides = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('ingredient-case-') && (w.key! as ValueKey<String>).value.endsWith('-vide'));
+        debugPrint('INGREDIENTS vides ${vides.evaluate().length}');
+        position('ingredient', vides.first);
+        await tester.tap(vides.first);
         await tester.pumpAndSettle();
         await _capture('v23 Ajoutes');
-        await tester.pump(const Duration(seconds: 6));
-        await tester.pumpAndSettle();
+        await _toucher(tester, find.byKey(const ValueKey('bouton-recettes')));
         semaine.lignes
           ..clear()
           ..addAll(avant);

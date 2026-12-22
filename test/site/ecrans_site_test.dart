@@ -145,6 +145,9 @@ void main() {
       await _toucher(tester, find.text('Courses de la semaine').first);
       await _capture('04 Volet-liste');
       await _toucher(tester, find.text('Continuer la préparation').last);
+      // 22/12/2026 : laisser aux icônes des deux boutons de la recherche le temps de se décoder.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await tester.pumpAndSettle();
       await _capture('05 Remplir');
       await _essayer('Recherche', () async {
         await tester.enterText(find.byType(TextField).first, 'cam');

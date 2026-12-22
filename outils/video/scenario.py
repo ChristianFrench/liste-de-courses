@@ -32,8 +32,10 @@ SEGMENTS = [
       tel('v21 Recherche', [tap(1.0, 195, 417)], [(1.3, 'v22 Fiche')], poids=0.9)], 0),
     ('02', 'On coche ce qui manque. C\'est noté.', [tel('v22 Fiche', [tap(1.4, 195, 704)], [(1.7, 'v22 Notee')])], 4.6),
     ('03', 'Un appui : les ingrédients se rangent tout seuls, rayon par rayon.',
-     [tel('v23 Recette-choisie', [tap(1.6, 195, 254)], [(1.9, 'v23 Ingredients')], poids=0.45),
-      tel('v23 Ingredients', [tap(1.3, 195, 726)], [(1.6, 'v23 Ajoutes')], poids=0.35),
+     # 22/12/2026 (1.0.4) : bouton des recettes, la recette dépliée, un ingrédient coché.
+     [tel('v03 Remplir', [tap(0.6, 310, 168)], [(0.9, 'v23 Recette-choisie')], poids=0.2),
+      tel('v23 Recette-choisie', [tap(1.0, 195, 254)], [(1.3, 'v23 Ingredients')], poids=0.3),
+      tel('v23 Ingredients', [tap(1.1, 53, 288)], [(1.4, 'v23 Ajoutes')], poids=0.3),
       tel('v23 Ajoutes', poids=0.2)], 0),
     ('04', 'Trois lettres suffisent : 2\u00a0500 produits, 2\u00a0000 marques.',
      [tel('v03 Remplir', [tap(0.5, 200, 168)], [(1.0, 'v03 Recherche-c'), (1.5, 'v03 Recherche-ca'), (2.0, 'v03 Recherche-cam')], poids=1.3),

@@ -198,6 +198,37 @@ corps += p('') + h('1. Contenu livré') + puces(CONTENU_103)
 corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
 corps += h('3. Écarts et points ouverts') + puces(OUVERTS_103)
 ecrire('Fiche d\'evolution 1.0.2.odt', 'Fiche d\'evolution 1.0.3.odt', corps, t, 'Fiche d\'évolution 1.0.3')
+# ------------------------------------------------------------------ Fiche d'évolution 1.0.4
+DATE = '22 décembre 2026'
+CONTENU_104 = [
+    ('Préparation, présentation :', 'articles regroupés par rayon (par défaut) ou par secteur, au choix par un bouton de l\'en-tête ; le tri A→Z s\'applique aux deux ; « Autres produits » proposé aussi par rayon.'),
+    ('Préparation, deux boutons à droite de la recherche :', 'l\'un pour les recettes choisies, l\'autre pour les oubliés et manquants ; chacun ouvre son volet (un seul à la fois, aucun par défaut), avec une pastille rouge quand il y a quelque chose à voir ; cadre de la couleur foncée de la palette, bouton enfoncé en couleur claire ; toucher la recherche replie le volet.'),
+    ('Oubliés et manquants :', 'les articles non cochés et manquants des dernières courses dans le même magasin (pas les « pas besoin »), cochés s\'ils sont déjà dans la liste ; cocher les reprend, décocher les retire.'),
+    ('Recettes choisies :', 'petite liste ; un appui déplie les ingrédients d\'une seule recette, à cocher ou décocher comme les oubliés, sans passer par la page de la recette ; une recette est propre à chaque liste : l\'ignorer ou la retirer d\'une liste ne la retire pas des autres.'),
+    ('Ajout et retrait visibles :', 'la liste se place sur l\'article ; à l\'ajout, une étiquette à son nom vole de l\'endroit touché (ou de la recherche, après le choix de la promotion) jusqu\'à sa ligne, qui s\'allume ; au retrait, l\'étiquette quitte la ligne, qui se replie, et s\'efface ; le nom choisi s\'affiche dans la zone de recherche jusqu\'à l\'arrivée.'),
+    ('Clavier :', 'en préparation, il recouvre le bas de l\'écran sans rien déplacer.'),
+    ('Renommer une liste :', 'nom libre facultatif, suivi ou non du magasin et de la date (« Anniversaire · Intermarché du 21/12/2026 »), qui suivent un changement de magasin ou de date.'),
+    ('Mail de la liste :', 'contenu présenté comme dans l\'application (rayon ou secteur, même tri).'),
+    ('Préparation :', 'plus de saisie de consigne depuis la recherche (consigne à « Liste prête »).'),
+]
+OUVERTS_104 = [
+    'Quand cesser de présenter recettes et oubliés : proposition faite le 21/12 (recettes jusqu\'au départ en courses, oubliés jusqu\'aux courses suivantes dans le magasin), en attente de décision.',
+    'Icône tirée de la mascotte : choisie, usage non décidé.',
+    'Versions de base et premium : discussion en cours, rien de programmé.',
+]
+t = Tables()
+corps = p('Fiche d\'évolution — version 1.0.4', 'Titre') + p(f'Emplettes — la liste de courses du foyer, de la recette au chariot — {DATE}', 'SousTitre')
+corps += t.table([4, 13], ['Rubrique', 'Contenu'], [
+    ['Version', '1.0.4'],
+    ['Date', DATE],
+    ['Origine', 'Retours du maître d\'ouvrage du 19 au 22 décembre 2026, puis « pouvez vous générer tout : applications, demo, web, video, etc ... avec version 1.0.4 »'],
+    ['Plateformes', 'Android (APK et APK de démonstration), Windows (installateur), web (navigateur, iPhone, iPad, PC), console Windows du catalogue.'],
+    ['Version précédente', '1.0.3 — 18 décembre 2026'],
+])
+corps += p('') + h('1. Contenu livré') + puces(CONTENU_104)
+corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
+corps += h('3. Écarts et points ouverts') + puces(OUVERTS_104)
+ecrire('Fiche d\'evolution 1.0.3.odt', 'Fiche d\'evolution 1.0.4.odt', corps, t, 'Fiche d\'évolution 1.0.4')
 # ------------------------------------------------------------------ Cahier de tests 1.0
 ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Premier lancement sur un appareil neuf : choisir « Seul ».', 'Catalogue commun, enseignes et listes d\'exemple ; Accueil avec « Comment ça marche ».', 'Oui'),
@@ -208,6 +239,12 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Ouvrir une recette, changer le nombre de personnes, passer à l\'onglet Recette.', 'Les quantités suivent ; les étapes sont numérotées.', 'Oui'),
     ('Sur la fiche : cocher des ingrédients, « Noter les ingrédients ».', 'Message « notée » ; la recette apparaît dans les Recettes choisies de l\'accueil et de la préparation.', 'Oui'),
     ('En préparation, toucher la recette choisie, puis « Ajouter à la liste ».', 'Les ingrédients vont dans leurs secteurs avec « pour : la recette » ; ceux à choisir ou à placer restent sous la recette.', 'Partiel'),
+    ('Préparation : bouton de présentation de l\'en-tête, puis « A→Z ».', 'Articles regroupés par rayon, puis par secteur ; le tri A→Z s\'applique aux deux ; le choix est gardé.', '—'),
+    ('Préparation : toucher le bouton des oubliés, cocher puis décocher un oubli.', 'Le volet s\'ouvre (aucun par défaut) ; l\'étiquette vole jusqu\'à la ligne ajoutée ; au décochage, la ligne se replie et l\'étiquette s\'efface.', 'Partiel'),
+    ('Préparation : bouton des recettes, toucher une recette, cocher un ingrédient.', 'Les ingrédients d\'une seule recette se déplient ; l\'ingrédient va dans la liste, sans passer par la page de la recette.', 'Partiel'),
+    ('Ignorer une recette dans une liste ; ouvrir une autre liste en préparation.', 'La recette reste à traiter dans l\'autre liste.', 'Oui'),
+    ('Toucher la zone de recherche, ajouter un article, choisir la promotion.', 'Le volet ouvert se replie ; le clavier recouvre le bas sans le déplacer ; le nom s\'affiche dans la zone, puis l\'étiquette vole jusqu\'à la ligne.', '—'),
+    ('Renommer une liste : nom libre avec, puis sans « Ajouter le magasin et la date ».', '« Anniversaire · Magasin du jj/mm/aaaa », puis « Anniversaire » ; nom vide = magasin et date.', '—'),
     ('Préparation : toucher « A→Z », puis le toucher de nouveau.', 'Secteurs par ordre alphabétique de leur nom, avec leurs bandeaux, puis de nouveau dans l\'ordre du catalogue ; le choix est retrouvé au lancement suivant.', '—'),
     ('Préparation : chercher un article courant (ex. « lait »).', 'Chaque article n\'est proposé qu\'une fois (même nom, même secteur, même marque).', '—'),
     ('Choisir une recette, ajouter ses ingrédients en préparation, puis faire les courses.', 'Les recettes choisies restent en haut de la préparation, puis en début de liste pendant les courses.', 'Oui'),
@@ -237,11 +274,11 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Site emplettes.eu : Accueil (chiffres, vidéo), Découvrir sur téléphone, Essayer.', 'Chiffres à jour ; écran lisible avec son explication ; la démonstration s\'ouvre.', '—'),
 ]
 t = Tables()
-corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.3 — {DATE}', 'SousTitre')
+corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.4 — {DATE}', 'SousTitre')
 corps += h('1. Mode d\'emploi')
-corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2 et 1.0.3.'))
+corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3 et 1.0.4.'))
 corps += p(escape('Colonne « Auto » : « Oui » = rejoué par GitHub à chaque compilation ; « Partiel » = en partie ; « — » = manuel. Colonnes Windows, Android et Web : « OK » ou « KO ». Les essais de foyer demandent deux appareils.'))
 corps += h('2. Essais') + t.table([1.0, 5.4, 5.0, 1.2, 1.5, 1.5, 1.4], ['N°', 'Procédure', 'Résultat attendu', 'Auto', 'Windows', 'Android', 'Web'],
                                   [[f'T{i}', a, b, c, '', '', ''] for i, (a, b, c) in enumerate(ESSAIS, 1)])
 corps += h('3. Observations') + t.table([1.4, 2.4, 8.6, 4.6], ['N°', 'Plateforme', 'Constat', 'Suite donnée'], [['', '', '', ''] for _ in range(8)])
-ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.3')
+ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.4')
