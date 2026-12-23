@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../donnees/demonstration.dart';
 import '../donnees/modele.dart';
 import '../donnees/synchro.dart';
 import '../ecrans/partage.dart' show montrerEtatSynchro;
@@ -116,10 +118,10 @@ class EnTeteFenetre extends StatelessWidget {
                         key: const ValueKey('titre-actions'),
                         borderRadius: BorderRadius.circular(8),
                         onTap: () => actions.isEmpty
-                            ? (onAide ?? () => montrerAide(context, titre, aide ?? Aides.generale))()
+                            ? (onAide ?? () => aideDynamique(context, titre, aide ?? Aides.generale))()
                             : menuActions(context, titre: titre, actions: [
                                 ...actions,
-                                ActionLigne(Icons.help_outline, 'Aide', onAide ?? () => montrerAide(context, titre, aide ?? Aides.generale)),
+                                ActionLigne(Icons.help_outline, 'Aide', onAide ?? () => aideDynamique(context, titre, aide ?? Aides.generale)),
                               ]),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -144,7 +146,7 @@ class EnTeteFenetre extends StatelessWidget {
                 if (EnTeteFenetre.chercherRecette case final f?)
                   boutonEnTete(Icons.restaurant_menu_outlined, 'Chercher une recette', () => f(context)),
                 const BoutonSynchro(),
-                boutonEnTete(Icons.help_outline, 'Aide', onAide ?? () => montrerAide(context, titre, aide ?? Aides.generale)),
+                boutonEnTete(Icons.help_outline, 'Aide', onAide ?? () => aideDynamique(context, titre, aide ?? Aides.generale)),
               ],
             ),
             Row(
@@ -321,6 +323,15 @@ class _PointSynchroState extends State<PointSynchro> with SingleTickerProviderSt
 /// Page d'aide d'une fenêtre (24/11/2026, Aristide) : en titre la fonction de l'écran, puis ce que l'on voit
 /// (« À l'écran ») et ce que l'on peut faire (« Vous pouvez »), en quelques points « icône, titre, phrase courte ».
 /// Les gestes communs sont derrière l'icône en haut à droite. Format des textes : voir [Aides].
+/// 23/12/2026 (Aristide) : le « ? » lance la visite guidée de l'écran, tirée de son aide en texte, qui reste
+/// proposée à la fin (« Aide en texte »).
+/// Pour le moment (23/12/2026) dans la démo et la version web seulement ; ailleurs, l'aide en texte.
+void aideDynamique(BuildContext context, String titre, String texte) => aideDynamiqueActive
+    ? visiteDepuisTexte(context, texte, ecran: titre, aideTexte: () => montrerAide(context, titre, texte))
+    : montrerAide(context, titre, texte);
+
+bool get aideDynamiqueActive => demonstration || kIsWeb;
+
 Future<void> montrerAide(BuildContext context, String titre, String texte) {
   final lignes = texte.split('\n');
   final fonction = lignes.isNotEmpty && !lignes.first.contains('|') && !lignes.first.startsWith('#') ? lignes.first : null;

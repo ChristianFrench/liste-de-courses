@@ -4,6 +4,7 @@ import 'icone.dart';
 
 import '../theme.dart';
 import 'entete.dart' show EnTeteFenetre, glisserOnglet;
+import 'visite_guidee.dart' show ReperesAide, RepereAide;
 import 'pictogramme.dart';
 import '../donnees/affichage.dart';
 
@@ -39,9 +40,12 @@ class PageBase extends StatefulWidget {
 }
 
 class _PageBaseState extends State<PageBase> {
+  /// Repères de l'aide dynamique (en-tête, contenu, boutons du bas, recherche…), 23/12/2026.
+  final _reperes = <String, GlobalKey>{};
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ReperesAide(cles: _reperes, child: Scaffold(
       backgroundColor: Charte.fond,
       resizeToAvoidBottomInset: !widget.clavierParDessus,
       // 26/11/2026 (Aristide) : comme sur l'accueil, la photo de l'en-tête passe sous la barre d'état d'Android
@@ -59,12 +63,18 @@ class _PageBaseState extends State<PageBase> {
             },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [widget.entete, ...widget.haut, Expanded(child: widget.corps), ...widget.bas],
+              children: [
+                RepereAide('entete', child: widget.entete),
+                ...widget.haut,
+                Expanded(child: RepereAide('corps', child: widget.corps)),
+                if (widget.bas.isNotEmpty)
+                  RepereAide('bas', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: widget.bas)),
+              ],
             ),
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

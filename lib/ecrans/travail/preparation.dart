@@ -71,6 +71,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     }
     final parRayon = EcranConstruction.parRayon;
     lancerVisite(context, [
+      introduction(ReperesAide.de(context)?.cles['entete'], etat.nomListe(l), Aides.preparation.split('\n').first),
       EtapeVisite(_cleRecherche, 'Ajouter un article',
           'Tapez trois lettres, puis touchez l\'article : une étiquette à son nom vole jusqu\'à sa place dans la liste. '
           'Absent du catalogue ? « Créer » l\'ajoute.'),
@@ -181,8 +182,8 @@ class _EcranConstructionState extends State<EcranConstruction> {
             sousTitre: '${simple ? 'Liste simple · ' : ''}$n article${n > 1 ? 's' : ''} · '
                 '${etat.coursesPrevues(l).isEmpty ? etat.creeeLe(l) : etat.coursesPrevues(l)}',
             aide: simple ? Aides.listeSimple : Aides.preparation,
-            // 22/12/2026 (Aristide) : essai de l'aide dynamique, dans la démo et sur la préparation seulement.
-            onAide: demonstration && !simple ? () => _visite(l) : null,
+            // 22/12/2026 (Aristide) : aide dynamique ; la préparation a sa visite détaillée (23/12 : partout).
+            onAide: simple || !aideDynamiqueActive ? null : () => _visite(l),
             // 15/11/2026 (Aristide) : bouton « Recette » en bas à droite de l'en-tête (toutes les versions depuis le 17/11/2026).
             droite: EcranConstruction.recettes
                 ? Row(mainAxisSize: MainAxisSize.min, children: [

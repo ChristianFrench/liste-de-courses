@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../donnees/import_texte.dart' show motsDeLiaison, normaliser, singulierRecherche;
 import '../donnees/modele.dart';
+import 'visite_guidee.dart' show RepereAide;
 import '../theme.dart';
 import 'icone.dart';
 import 'micro.dart';
@@ -193,7 +194,9 @@ class _ChampRechercheState extends State<ChampRecherche> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RepereAide('recherche', child: _construire(context));
+
+  Widget _construire(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 3, 8, 3),
       child: Row(

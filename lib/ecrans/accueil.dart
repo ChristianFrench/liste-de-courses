@@ -218,7 +218,7 @@ class _EnTetePhoto extends StatelessWidget {
                         boutonEnTete(Icons.restaurant_menu_outlined, 'Chercher une recette', () => f(context)),
                       const BoutonSynchro(),
                       // 23/11/2026 (Aristide) : l'engrenage de Gérer est revenu dans la barre du bas.
-                      boutonEnTete(Icons.help_outline, 'Aide', () => montrerAide(context, 'Accueil', Aides.accueil)),
+                      boutonEnTete(Icons.help_outline, 'Aide', () => aideDynamique(context, 'Accueil', Aides.accueil)),
                       const SizedBox(width: 4),
                     ],
                   ),

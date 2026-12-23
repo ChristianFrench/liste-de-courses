@@ -5,20 +5,26 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
+import '../donnees/import_texte.dart' show normaliser;
 import '../theme.dart';
 
 /// Une étape : l'élément montré (sa clé globale) et ce qu'on en dit.
 class EtapeVisite {
-  const EtapeVisite(this.cle, this.titre, this.texte);
-  final GlobalKey cle;
+  const EtapeVisite(this.cle, this.titre, this.texte, {this.zone});
+  /// Élément montré ; sans élément (ni [zone]), la bulle s'affiche au milieu d'un écran assombri.
+  final GlobalKey? cle;
+
+  /// Rectangle montré quand l'élément a été trouvé par son texte (aide générale, 23/12/2026).
+  final Rect? zone;
   final String titre;
   final String texte;
 }
 
 /// Lance la visite ; les étapes dont l'élément n'est pas à l'écran sont sautées.
 void lancerVisite(BuildContext context, List<EtapeVisite> etapes, {VoidCallback? aideTexte}) {
-  final visibles = [for (final e in etapes) if (_rect(e.cle) != null) e];
+  final visibles = [for (final e in etapes) if (e.cle == null || _rect(e.cle) != null) e];
   if (visibles.isEmpty) {
     aideTexte?.call();
     return;
@@ -40,8 +46,10 @@ void lancerVisite(BuildContext context, List<EtapeVisite> etapes, {VoidCallback?
   overlay.insert(entree);
 }
 
-Rect? _rect(GlobalKey cle) {
-  final c = cle.currentContext;
+Rect? _cible(EtapeVisite e) => e.zone ?? (e.cle == null ? null : _rect(e.cle));
+
+Rect? _rect(GlobalKey? cle) {
+  final c = cle?.currentContext;
   final r = c?.findRenderObject();
   if (r is! RenderBox || !r.hasSize || !r.attached) return null;
   return r.localToGlobal(Offset.zero) & r.size;
@@ -74,14 +82,13 @@ class _VisiteState extends State<_Visite> with TickerProviderStateMixin {
   void _aller(int i) {
     if (i < 0) return;
     if (i >= widget.etapes.length) return widget.fermer();
-    final r = _rect(widget.etapes[i].cle);
-    if (r != null) {
+    final c = widget.etapes[i].cle?.currentContext;
+    if (c != null && widget.etapes[i].zone == null) {
       // L'élément peut être hors de l'écran (bas de la liste) : on l'y amène d'abord.
-      final c = widget.etapes[i].cle.currentContext;
-      if (c != null) Scrollable.maybeOf(c)?.position.ensureVisible(c.findRenderObject()!, alignment: 0.3);
+      Scrollable.maybeOf(c)?.position.ensureVisible(c.findRenderObject()!, alignment: 0.3);
     }
     setState(() {
-      _depuis = _rect(widget.etapes[_i].cle);
+      _depuis = _cible(widget.etapes[_i]);
       _i = i;
     });
     _glisse.forward(from: 0);
@@ -95,10 +102,11 @@ class _VisiteState extends State<_Visite> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: Listenable.merge([_pouls, _glisse]),
       builder: (context, _) {
-        final cible = _rect(e.cle) ?? Rect.fromCenter(center: taille.center(Offset.zero), width: 0, height: 0);
+        final vrai = _cible(e);
+        final cible = vrai ?? Rect.fromCenter(center: Offset(taille.width / 2, taille.height * 0.3), width: 0, height: 0);
         final t = Curves.easeInOut.transform(_glisse.value);
-        final trou = Rect.lerp(_depuis ?? cible, cible, t)!.inflate(6);
-        final enBas = trou.center.dy < taille.height * 0.55;
+        final trou = vrai == null && _depuis == null ? cible : Rect.lerp(_depuis ?? cible, cible, t)!.inflate(vrai == null ? 0 : 6);
+        final enBas = vrai == null || trou.center.dy < taille.height * 0.55;
         final largeur = math.min(taille.width - 32, 380.0);
         final gauche = (trou.center.dx - largeur / 2).clamp(16.0, taille.width - largeur - 16);
         return Material(
@@ -229,4 +237,170 @@ class _Bulle extends StatelessWidget {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Aide dynamique de tous les écrans (23/12/2026, Aristide : « la généraliser à toute l'application »).
+// Les étapes viennent de l'aide en texte de l'écran (lignes « icône|Titre|Explication ») ; l'élément montré est
+// cherché à l'écran par son texte (titre de groupe, bouton, onglet…), sinon par un repère posé dans le code
+// (RepereAide : zone de recherche, en-tête, contenu, boutons du bas) ; à défaut, la bulle s'affiche seule.
+
+/// Message initial (23/12/2026, Aristide) : ce qu'est l'aide pas à pas, et à quoi sert l'écran.
+EtapeVisite introduction(GlobalKey? entete, String? ecran, String fonction) => EtapeVisite(
+    entete,
+    'Aide pas à pas${ecran == null ? '' : ' · $ecran'}',
+    'Cet écran sert à : ${fonction[0].toLowerCase()}${fonction.substring(1)}.\n\n'
+    'Chaque étape éclaire un élément de l\'écran et l\'explique. « Suivant » ou un appui n\'importe où pour '
+    'avancer, « Précédent » pour revenir, la croix pour quitter. À la fin, « Aide en texte » redonne tout '
+    'd\'un coup d\'œil.');
+
+/// Repères de l'écran (fournis par PageBase).
+class ReperesAide extends InheritedWidget {
+  const ReperesAide({super.key, required this.cles, required super.child});
+  final Map<String, GlobalKey> cles;
+
+  static ReperesAide? de(BuildContext context) => context.getInheritedWidgetOfExactType<ReperesAide>();
+
+  @override
+  bool updateShouldNotify(ReperesAide ancien) => false;
+}
+
+/// Pose un repère nommé pour l'aide dynamique.
+class RepereAide extends StatefulWidget {
+  const RepereAide(this.nom, {super.key, required this.child});
+  final String nom;
+  final Widget child;
+
+  @override
+  State<RepereAide> createState() => _RepereAideState();
+}
+
+class _RepereAideState extends State<RepereAide> {
+  final _cle = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    ReperesAide.de(context)?.cles[widget.nom] = _cle;
+    return KeyedSubtree(key: _cle, child: widget.child);
+  }
+}
+
+/// Lance la visite tirée d'une aide en texte ; [aideTexte] ouvre l'aide habituelle à la fin.
+void visiteDepuisTexte(BuildContext context, String texte, {String? ecran, VoidCallback? aideTexte}) {
+  final reperes = ReperesAide.de(context)?.cles ?? const <String, GlobalKey>{};
+  // Tout l'écran (barre des onglets comprise) ; seuls comptent les textes réellement touchables au premier plan.
+  final racine = WidgetsBinding.instance.rootElement ?? context;
+  final textes = _textesVisibles(racine, MediaQuery.sizeOf(context), View.of(context).viewId);
+  final lignes = texte.split('\n');
+  final etapes = <EtapeVisite>[];
+  var section = '';
+  final dejaMontres = <Rect>[];
+  for (final (i, ligne) in lignes.indexed) {
+    if (ligne.trim().isEmpty) continue;
+    if (ligne.startsWith('#')) {
+      section = normaliser(ligne.substring(1));
+      continue;
+    }
+    final champs = ligne.split('|');
+    if (champs.length < 3) {
+      if (i == 0) etapes.add(introduction(reperes['entete'], ecran, ligne));
+      continue;
+    }
+    final (icone, titre, explication) = (champs[0], champs[1], champs.sublist(2).join('|'));
+    Rect? zone;
+    GlobalKey? cle = reperes[icone];
+    if (_rect(cle) == null) cle = null;
+    if (cle == null) {
+      zone = _chercher(textes, titre, dejaMontres);
+      if (zone != null) dejaMontres.add(zone);
+    }
+    if (cle == null && zone == null) {
+      if (icone == 'fini' && _rect(reperes['bas']) != null) {
+        cle = reperes['bas'];
+      } else if (section.startsWith('a l') && _rect(reperes['corps']) != null) {
+        cle = reperes['corps'];
+      }
+    }
+    etapes.add(EtapeVisite(cle, titre, explication, zone: zone));
+  }
+  if (etapes.isEmpty) return aideTexte?.call();
+  lancerVisite(context, etapes, aideTexte: aideTexte);
+}
+
+/// Les textes affichés sur l'écran courant (pas ceux des onglets cachés), avec la zone à montrer : la ligne ou le
+/// bouton qui les porte quand il est touchable, sinon le texte lui-même.
+List<(String, Rect)> _textesVisibles(BuildContext racine, Size ecran, int vue) {
+  final res = <(String, Rect)>[];
+  void visiter(Element e, Element? touchable) {
+    final w = e.widget;
+    if (w is Offstage && w.offstage) return;
+    if (w is TickerMode && !w.enabled) return;
+    if (w is Visibility && !w.visible) return;
+    if (w is InkWell || w is GestureDetector || w is InkResponse) touchable = e;
+    final r = e.renderObject;
+    if (r is RenderParagraph && r.attached && r.hasSize) {
+      final texte = r.text.toPlainText().trim();
+      final zone = r.localToGlobal(Offset.zero) & r.size;
+      if (texte.isNotEmpty && zone.top >= 0 && zone.bottom <= ecran.height && zone.width > 0 && _auPremierPlan(r, zone.center, vue)) {
+        Rect montre = zone;
+        final t = touchable?.renderObject;
+        if (t is RenderBox && t.attached && t.hasSize) {
+          final rt = t.localToGlobal(Offset.zero) & t.size;
+          if (rt.height <= 100 && rt.contains(zone.center)) montre = rt;
+        }
+        res.add((normaliser(texte), montre));
+      }
+    }
+    if (w is IndexedStack) {
+      final enfants = <Element>[];
+      e.visitChildElements(enfants.add);
+      // IndexedStack a un seul élément enfant (le Stack interne) : on descend jusqu'aux enfants indexés.
+      for (final c in enfants) {
+        final petits = <Element>[];
+        c.visitChildElements(petits.add);
+        final i = w.index ?? 0;
+        if (petits.length > i) visiter(petits[i], touchable);
+      }
+      return;
+    }
+    e.visitChildElements((c) => visiter(c, touchable));
+  }
+
+  (racine as Element).visitChildElements((c) => visiter(c, null));
+  return res;
+}
+
+/// Le texte est-il au premier plan (pas sous une autre page ni sous un volet) ?
+bool _auPremierPlan(RenderObject r, Offset point, int vue) {
+  final res = HitTestResult();
+  WidgetsBinding.instance.hitTestInView(res, point, vue);
+  for (final e in res.path) {
+    if (e.target == r) return true;
+  }
+  // Un texte non touchable n'est pas dans le chemin : on vérifie qu'aucune autre page ne le couvre en regardant
+  // si le chemin passe par un de ses ancêtres proches.
+  RenderObject? a = r.parent;
+  for (var i = 0; i < 6 && a != null; i++, a = a.parent) {
+    for (final e in res.path) {
+      if (e.target == a) return true;
+    }
+  }
+  return false;
+}
+
+/// La zone dont le texte est le titre (ou commence par lui), la plus haute à l'écran, pas déjà montrée.
+Rect? _chercher(List<(String, Rect)> textes, String titre, List<Rect> deja) {
+  final t = normaliser(titre.replaceAll(RegExp(r'[«»“”"]'), ''));
+  if (t.length < 3) return null;
+  // D'abord le texte exact, sinon un texte qui commence par le titre suivi d'un séparateur (« À faire · 2 »).
+  for (final exact in [true, false]) {
+    Rect? meilleur;
+    for (final (texte, zone) in textes) {
+      final ok = exact ? texte == t : (texte.startsWith('$t ') && texte.length < t.length + 12);
+      if (!ok || deja.contains(zone)) continue;
+      if (meilleur == null || zone.top < meilleur.top) meilleur = zone;
+    }
+    if (meilleur != null) return meilleur;
+  }
+  return null;
 }
