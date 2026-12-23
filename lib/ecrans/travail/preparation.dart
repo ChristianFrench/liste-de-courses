@@ -71,30 +71,18 @@ class _EcranConstructionState extends State<EcranConstruction> {
     }
     final parRayon = EcranConstruction.parRayon;
     lancerVisite(context, [
-      introduction(ReperesAide.de(context)?.cles['entete'], etat.nomListe(l), Aides.preparation.split('\n').first),
-      EtapeVisite(_cleRecherche, 'Ajouter un article',
-          'Tapez trois lettres, puis touchez l\'article : une étiquette à son nom vole jusqu\'à sa place dans la liste. '
-          'Absent du catalogue ? « Créer » l\'ajoute.'),
-      EtapeVisite(_cleVisite['recettes']!, 'Recettes choisies',
-          'Les recettes notées pour cette liste. Touchez-en une pour déplier ses ingrédients, puis cochez ceux à acheter.'),
-      EtapeVisite(_cleVisite['oublies']!, 'Oubliés et manquants',
-          'Ce qui n\'a pas été pris aux dernières courses dans ce magasin. Cochez pour le reprendre. '
-          'La pastille rouge signale qu\'il y a quelque chose à voir.'),
-      EtapeVisite(_cleVisite['recette']!, 'Ajouter une recette',
-          'Choisissez une recette du catalogue ou collez son texte : ses ingrédients s\'ajoutent, rangés à leur place.'),
-      EtapeVisite(_cleVisite['presentation']!, parRayon ? 'Par rayon' : 'Par secteur',
-          'Regroupe les articles par rayon ou par secteur, au choix.'),
-      EtapeVisite(_cleVisite['tri']!, 'Ordre', 'L\'ordre du parcours du magasin, ou l\'ordre alphabétique.'),
-      if (bandeau != null)
-        EtapeVisite(bandeau, parRayon ? 'Un rayon' : 'Un secteur',
-            '${parRayon ? 'Ses articles, par secteur puis de A à Z. ' : ''}'
-            '« Autres produits » propose ce que vous achetez d\'habitude ici, puis le reste.'),
+      introduction('Préparer une liste de courses'),
+      EtapeVisite(_cleRecherche, 'Ajouter un article', 'Trois lettres, puis touchez l\'article.'),
       if (ligne != null)
-        EtapeVisite(ligne, 'Un article',
-            '− et + règlent la quantité ; à 0, il est retiré. Touchez la ligne pour la marque, la promotion, le '
-            'packaging ou une consigne.'),
-      EtapeVisite(_cleVisite['prete']!, 'Liste prête',
-          'Quand tout y est : un commentaire, l\'envoi par mail, et la liste part dans les courses.'),
+        EtapeVisite(ligne, 'Un article', '− et + : la quantité. Toucher la ligne : marque, promotion, consigne.'),
+      EtapeVisite(_cleVisite['prete']!, 'Liste prête', 'Valider la liste : elle part dans les courses.'),
+      EtapeVisite(_cleVisite['recettes']!, 'Recettes choisies', 'Leurs ingrédients, à cocher.'),
+      EtapeVisite(_cleVisite['oublies']!, 'Oubliés et manquants', 'Ceux des dernières courses dans ce magasin, à reprendre.'),
+      if (bandeau != null)
+        EtapeVisite(bandeau, 'Autres produits', 'Ce que vous achetez d\'habitude dans ${parRayon ? 'ce rayon' : 'ce secteur'}.'),
+      EtapeVisite(_cleVisite['presentation']!, parRayon ? 'Par rayon' : 'Par secteur', 'Changer le regroupement des articles.'),
+      EtapeVisite(_cleVisite['tri']!, 'A→Z', 'Ordre du magasin ou ordre alphabétique.'),
+      EtapeVisite(_cleVisite['recette']!, 'Recette', 'Ajouter d\'un coup les ingrédients d\'une recette.'),
     ], aideTexte: () => montrerAide(context, etat.nomListe(l), Aides.preparation));
   }
 

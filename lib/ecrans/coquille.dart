@@ -156,7 +156,7 @@ class Coquille extends StatelessWidget {
             ],
            ),
           ),
-          bottomNavigationBar: _BarreEffacable(onglet: nav.onglet),
+          bottomNavigationBar: RepereAide('onglets', child: _BarreEffacable(onglet: nav.onglet)),
         ),
       ),
       ))))),

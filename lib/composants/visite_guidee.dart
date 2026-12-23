@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 
 import '../donnees/import_texte.dart' show normaliser;
 import '../theme.dart';
+import 'visites.dart';
 
 /// Une étape : l'élément montré (sa clé globale) et ce qu'on en dit.
 class EtapeVisite {
@@ -117,7 +118,7 @@ class _VisiteState extends State<_Visite> with TickerProviderStateMixin {
                 key: const ValueKey('visite-fond'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _aller(_i + 1),
-                child: CustomPaint(painter: _Voile(trou, _pouls.value, Charte.palette.accent)),
+                child: CustomPaint(painter: _Voile(vrai == null && t >= 1 ? null : trou, _pouls.value, Charte.palette.accent)),
               ),
             ),
             Positioned(
@@ -150,12 +151,18 @@ class _VisiteState extends State<_Visite> with TickerProviderStateMixin {
 /// Voile sombre percé autour de l'élément, avec un halo qui palpite.
 class _Voile extends CustomPainter {
   _Voile(this.trou, this.pouls, this.couleur);
-  final Rect trou;
+  /// Sans élément à montrer : voile uni, sans halo.
+  final Rect? trou;
   final double pouls;
   final Color couleur;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final trou = this.trou;
+    if (trou == null || trou.width < 4) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xB3000000));
+      return;
+    }
     final rr = RRect.fromRectAndRadius(trou, const Radius.circular(12));
     final voile = Path()
       ..addRect(Offset.zero & size)
@@ -214,10 +221,11 @@ class _Bulle extends StatelessWidget {
               onPressed: fermer,
             ),
           ]),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Text(texte, style: Charte.texte(16)),
-          ),
+          if (texte.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Text(texte, style: Charte.texte(16)),
+            ),
           const SizedBox(height: 6),
           Row(children: [
             if (aideTexte != null)
@@ -245,14 +253,8 @@ class _Bulle extends StatelessWidget {
 // cherché à l'écran par son texte (titre de groupe, bouton, onglet…), sinon par un repère posé dans le code
 // (RepereAide : zone de recherche, en-tête, contenu, boutons du bas) ; à défaut, la bulle s'affiche seule.
 
-/// Message initial (23/12/2026, Aristide) : ce qu'est l'aide pas à pas, et à quoi sert l'écran.
-EtapeVisite introduction(GlobalKey? entete, String? ecran, String fonction) => EtapeVisite(
-    entete,
-    'Aide pas à pas${ecran == null ? '' : ' · $ecran'}',
-    'Cet écran sert à : ${fonction[0].toLowerCase()}${fonction.substring(1)}.\n\n'
-    'Chaque étape éclaire un élément de l\'écran et l\'explique. « Suivant » ou un appui n\'importe où pour '
-    'avancer, « Précédent » pour revenir, la croix pour quitter. À la fin, « Aide en texte » redonne tout '
-    'd\'un coup d\'œil.');
+/// Message initial (23/12/2026, Aristide) : la fonction de l'écran, en une phrase ; pas de mode d'emploi.
+EtapeVisite introduction(String fonction) => EtapeVisite(null, fonction, '');
 
 /// Repères de l'écran (fournis par PageBase).
 class ReperesAide extends InheritedWidget {
@@ -260,6 +262,9 @@ class ReperesAide extends InheritedWidget {
   final Map<String, GlobalKey> cles;
 
   static ReperesAide? de(BuildContext context) => context.getInheritedWidgetOfExactType<ReperesAide>();
+
+  /// Repères hors d'une page (barre des onglets).
+  static final globaux = <String, GlobalKey>{};
 
   @override
   bool updateShouldNotify(ReperesAide ancien) => false;
@@ -280,17 +285,50 @@ class _RepereAideState extends State<RepereAide> {
 
   @override
   Widget build(BuildContext context) {
-    ReperesAide.de(context)?.cles[widget.nom] = _cle;
+    (ReperesAide.de(context)?.cles ?? ReperesAide.globaux)[widget.nom] = _cle;
     return KeyedSubtree(key: _cle, child: widget.child);
   }
 }
 
 /// Lance la visite tirée d'une aide en texte ; [aideTexte] ouvre l'aide habituelle à la fin.
 void visiteDepuisTexte(BuildContext context, String texte, {String? ecran, VoidCallback? aideTexte}) {
-  final reperes = ReperesAide.de(context)?.cles ?? const <String, GlobalKey>{};
+  final reperes = {...ReperesAide.globaux, ...?ReperesAide.de(context)?.cles};
   // Tout l'écran (barre des onglets comprise) ; seuls comptent les textes réellement touchables au premier plan.
   final racine = WidgetsBinding.instance.rootElement ?? context;
   final textes = _textesVisibles(racine, MediaQuery.sizeOf(context), View.of(context).viewId);
+  final visite = visites[texte];
+  if (visite != null) {
+    final etapes = <EtapeVisite>[introduction(visite.fonction)];
+    for (final e in visite.etapes) {
+      final zones = <Rect>[];
+      GlobalKey? cle;
+      for (final c in e.cibles) {
+        if (c.startsWith('#')) {
+          final k = reperes[c.substring(1)];
+          final r = _rect(k);
+          if (r == null) continue;
+          if (!e.ensemble) {
+            cle = k;
+            break;
+          }
+          zones.add(r);
+        } else {
+          final z = _chercher(textes, c, const []);
+          if (z == null) continue;
+          zones.add(z);
+          if (!e.ensemble) break;
+        }
+      }
+      if (cle == null && zones.isEmpty) {
+        debugPrint('VISITE ${visite.fonction} : « ${e.titre} » non ciblée');
+        continue; // élément absent de l'écran (liste vide, mode seul…) : étape sautée
+      }
+      final zone = zones.isEmpty ? null : zones.reduce((a, b) => a.expandToInclude(b));
+      etapes.add(EtapeVisite(cle, e.titre, e.texte, zone: zone));
+    }
+    lancerVisite(context, etapes, aideTexte: aideTexte);
+    return;
+  }
   final lignes = texte.split('\n');
   final etapes = <EtapeVisite>[];
   var section = '';
@@ -303,7 +341,7 @@ void visiteDepuisTexte(BuildContext context, String texte, {String? ecran, VoidC
     }
     final champs = ligne.split('|');
     if (champs.length < 3) {
-      if (i == 0) etapes.add(introduction(reperes['entete'], ecran, ligne));
+      if (i == 0) etapes.add(introduction(ligne));
       continue;
     }
     final (icone, titre, explication) = (champs[0], champs[1], champs.sublist(2).join('|'));
@@ -337,6 +375,15 @@ List<(String, Rect)> _textesVisibles(BuildContext racine, Size ecran, int vue) {
     if (w is TickerMode && !w.enabled) return;
     if (w is Visibility && !w.visible) return;
     if (w is InkWell || w is GestureDetector || w is InkResponse) touchable = e;
+    if (w is Tooltip && w.message != null) {
+      final r = e.findRenderObject();
+      if (r is RenderBox && r.attached && r.hasSize) {
+        final zone = r.localToGlobal(Offset.zero) & r.size;
+        if (zone.top >= 0 && zone.bottom <= ecran.height && zone.width > 0 && _auPremierPlan(r, zone.center, vue)) {
+          res.add((normaliser(w.message!), zone));
+        }
+      }
+    }
     final r = e.renderObject;
     if (r is RenderParagraph && r.attached && r.hasSize) {
       final texte = r.text.toPlainText().trim();

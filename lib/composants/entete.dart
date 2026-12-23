@@ -114,7 +114,7 @@ class EnTeteFenetre extends StatelessWidget {
                     child: Semantics(
                       button: true,
                       label: 'Actions de la fenêtre',
-                      child: InkWell(
+                      child: RepereAide('titre', child: InkWell(
                         key: const ValueKey('titre-actions'),
                         borderRadius: BorderRadius.circular(8),
                         onTap: () => actions.isEmpty
@@ -136,7 +136,7 @@ class EnTeteFenetre extends StatelessWidget {
                                 size: 26, color: Charte.blanc, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4)]),
                           ]),
                         ),
-                      ),
+                      ),)
                     ),
                   ),
                 ),
