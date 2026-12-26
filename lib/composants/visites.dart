@@ -25,8 +25,12 @@ const _titre = EtapeAide(['#titre'], 'Le titre', 'Le toucher propose les actions
 
 const visites = <String, VisiteEcran>{
   Aides.accueil: VisiteEcran('Accueil de l\'application et résumé des listes', [
-    EtapeAide(['#onglets'], 'La barre du bas',
-        'Recettes pour choisir, Préparer pour écrire les listes, Courses pour les faire, Gérer pour les réglages.'),
+    EtapeAide(['#onglets'], 'Les cinq boutons du bas',
+        'Accueil : où en sont vos listes.\n'
+        'Recettes : choisir des plats, leurs ingrédients vont dans la liste.\n'
+        'Préparer : écrire les listes de courses.\n'
+        'Courses : faire les courses en magasin, cocher le chariot.\n'
+        'Gérer : foyer, magasins, catalogue et réglages.'),
     EtapeAide(['En préparation', 'À faire', 'Courses en cours', 'Recettes choisies', 'Terminées'], 'Vos listes',
         'Où en est chaque liste, en ce moment. Touchez-en une pour la reprendre.',
         ensemble: true),
