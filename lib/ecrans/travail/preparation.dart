@@ -94,13 +94,15 @@ class _EcranConstructionState extends State<EcranConstruction> {
 
   /// 21/12/2026 (Aristide, proposition 3) : à l'ajout, une étiquette au nom de l'article vole de l'endroit touché
   /// jusqu'à sa ligne dans la liste, qui s'allume à l'arrivée.
-  /// Retrait (21/12/2026, Aristide) : l'étiquette part de la ligne, qui se replie, et vole vers l'endroit touché
-  /// (ou vers le haut) en s'effaçant.
+  /// Retrait (26/12/2026, Aristide) : l'étiquette part de la ligne, qui se replie, vole jusqu'au titre et éclate.
   void _voler(String produitId, Rect? depuis, {bool retrait = false}) {
     final ligne = _rectDe(_lignes[produitId]?.currentContext);
     final nom = etat.produit(produitId)?.nom;
     final overlay = Overlay.maybeOf(context);
-    final autre = depuis ?? (retrait && ligne != null ? ligne.translate(0, -36) : null);
+    // Retrait (26/12/2026, Aristide) : l'étiquette vole jusqu'au titre de l'écran, où elle éclate.
+    final mq = MediaQuery.of(context);
+    final titre = Rect.fromCenter(center: Offset(mq.size.width / 2, mq.padding.top + 30), width: 160, height: 36);
+    final autre = retrait ? titre : depuis;
     if (autre == null || ligne == null || nom == null || overlay == null) {
       _enVol.remove(produitId);
       if (_annonce != null) setState(() => _annonce = null);
@@ -1551,7 +1553,7 @@ class _EtiquetteVolante extends StatefulWidget {
 
 class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerProviderStateMixin {
   // Retrait : léger déplacement et effacement progressif sur 1 s (21/12/2026, Aristide).
-  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1000 : 700))
+  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1500 : 700))
     ..forward().whenComplete(() {
       if (mounted) widget.fin();
     });
@@ -1567,6 +1569,7 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
     // Départ : à gauche de l'endroit touché ; arrivée : sur le nom de la ligne.
     final a = Offset(widget.depuis.left + (widget.retrait ? 8 : 24), widget.depuis.center.dy - 16);
     final b = Offset(widget.vers.left + (widget.retrait ? 24 : 8), widget.vers.center.dy - 16);
+    if (widget.retrait) return _retrait(context);
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _anim,
@@ -1607,6 +1610,89 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
       ),
     );
   }
+}
+
+/// Retrait (26/12/2026, Aristide) : « vol » plus long de la ligne vers le titre de l'écran (0 → 70 %), puis
+/// l'étiquette éclate (70 → 100 %) : elle grossit en s'effaçant et projette des éclats autour d'elle.
+extension on _EtiquetteVolanteState {
+  Widget _retrait(BuildContext context) {
+    final a = Offset(widget.depuis.left + 110, widget.depuis.center.dy);
+    final b = widget.vers.center;
+    // Trajet en courbe : l'étiquette monte en s'écartant un peu sur le côté.
+    final c = Offset((a.dx + b.dx) / 2 + 60, (a.dy + b.dy) / 2);
+    const finVol = 0.7;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, enfant) {
+          final v = _anim.value;
+          final t = Curves.easeInOutCubic.transform((v / finVol).clamp(0.0, 1.0));
+          final e = ((v - finVol) / (1 - finVol)).clamp(0.0, 1.0);
+          final u = 1 - t;
+          final o = a * (u * u) + c * (2 * u * t) + b * (t * t);
+          return Stack(children: [
+            if (e > 0)
+              Positioned.fill(child: CustomPaint(painter: _Eclats(b, Curves.easeOut.transform(e), Charte.palette.accentFonce))),
+            Positioned(
+              left: o.dx,
+              top: o.dy,
+              child: FractionalTranslation(
+                translation: const Offset(-0.5, -0.5),
+                child: Opacity(
+                  opacity: e > 0 ? (1 - e * 1.6).clamp(0.0, 1.0) : 1,
+                  child: Transform.scale(scale: 1 - 0.15 * t + 0.9 * Curves.easeOut.transform(e), child: enfant),
+                ),
+              ),
+            ),
+          ]);
+        },
+        child: Material(
+          color: Charte.palette.accentFonce,
+          elevation: 6,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: Text('✗ ${widget.nom}',
+                  key: const ValueKey('etiquette-volante'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Charte.texte(16, gras: true, couleur: Charte.blanc)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Éclats de l'étiquette supprimée : petits morceaux projetés en cercle, qui ralentissent et s'effacent.
+class _Eclats extends CustomPainter {
+  _Eclats(this.centre, this.t, this.couleur);
+  final Offset centre;
+  final double t;
+  final Color couleur;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 14;
+    final p = Paint()..color = couleur.withValues(alpha: (1 - t).clamp(0.0, 1.0));
+    for (var i = 0; i < n; i++) {
+      final angle = i * 2 * math.pi / n + (i.isEven ? 0.2 : -0.1);
+      final portee = (i.isEven ? 70.0 : 48.0) * t;
+      final o = centre + Offset(math.cos(angle) * portee * 1.5, math.sin(angle) * portee);
+      final cote = (i % 3 == 0 ? 9.0 : 6.0) * (1 - 0.5 * t);
+      canvas.save();
+      canvas.translate(o.dx, o.dy);
+      canvas.rotate(angle + t * 3);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: cote * 1.6, height: cote), const Radius.circular(2)), p);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Eclats ancien) => ancien.t != t;
 }
 
 /// 21/12/2026 (Aristide) : flash d'une ligne d'article. Ajout : fond de la couleur de la palette qui s'efface en
