@@ -99,10 +99,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final ligne = _rectDe(_lignes[produitId]?.currentContext);
     final nom = etat.produit(produitId)?.nom;
     final overlay = Overlay.maybeOf(context);
-    // Retrait (26/12/2026, Aristide) : l'étiquette vole jusqu'au titre de l'écran, où elle éclate.
-    final mq = MediaQuery.of(context);
-    final titre = Rect.fromCenter(center: Offset(mq.size.width / 2, mq.padding.top + 30), width: 160, height: 36);
-    final autre = retrait ? titre : depuis;
+    // Retrait (26/12/2026, Aristide) : l'étiquette vole jusqu'à la zone de recherche, en haut de la liste, où elle
+    // éclate.
+    final autre = retrait ? _rectDe(_cleRecherche.currentContext) : depuis;
     if (autre == null || ligne == null || nom == null || overlay == null) {
       _enVol.remove(produitId);
       if (_annonce != null) setState(() => _annonce = null);
@@ -1553,7 +1552,7 @@ class _EtiquetteVolante extends StatefulWidget {
 
 class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerProviderStateMixin {
   // Retrait : léger déplacement et effacement progressif sur 1 s (21/12/2026, Aristide).
-  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1500 : 700))
+  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1300 : 700))
     ..forward().whenComplete(() {
       if (mounted) widget.fin();
     });
@@ -1612,87 +1611,112 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
   }
 }
 
-/// Retrait (26/12/2026, Aristide) : « vol » plus long de la ligne vers le titre de l'écran (0 → 70 %), puis
-/// l'étiquette éclate (70 → 100 %) : elle grossit en s'effaçant et projette des éclats autour d'elle.
+/// Retrait (26/12/2026, Aristide) : vol de la ligne jusqu'à la zone de recherche, aussi fluide qu'à l'ajout
+/// (0,7 s, ligne droite), puis éclatement bien visible (0,6 s) : un anneau s'élargit, l'étiquette gonfle et
+/// disparaît, des éclats de couleur sont projetés tout autour.
 extension on _EtiquetteVolanteState {
   Widget _retrait(BuildContext context) {
     final a = Offset(widget.depuis.left + 110, widget.depuis.center.dy);
     final b = widget.vers.center;
-    // Trajet en courbe : l'étiquette monte en s'écartant un peu sur le côté.
-    final c = Offset((a.dx + b.dx) / 2 + 60, (a.dy + b.dy) / 2);
-    const finVol = 0.7;
+    const finVol = 0.54;
+    final eclats = RepaintBoundary(
+      child: SizedBox.expand(
+        child: CustomPaint(painter: _Eclats(b, _anim, finVol, Charte.palette.accentFonce)),
+      ),
+    );
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _anim,
-        builder: (context, enfant) {
-          final v = _anim.value;
-          final t = Curves.easeInOutCubic.transform((v / finVol).clamp(0.0, 1.0));
-          final e = ((v - finVol) / (1 - finVol)).clamp(0.0, 1.0);
-          final u = 1 - t;
-          final o = a * (u * u) + c * (2 * u * t) + b * (t * t);
-          return Stack(children: [
-            if (e > 0)
-              Positioned.fill(child: CustomPaint(painter: _Eclats(b, Curves.easeOut.transform(e), Charte.palette.accentFonce))),
-            Positioned(
+      child: Stack(children: [
+        Positioned.fill(child: eclats),
+        AnimatedBuilder(
+          animation: _anim,
+          builder: (context, enfant) {
+            final v = _anim.value;
+            final t = Curves.easeInOutCubic.transform((v / finVol).clamp(0.0, 1.0));
+            final e = ((v - finVol) / (1 - finVol)).clamp(0.0, 1.0);
+            if (e >= 0.35) return const SizedBox.shrink();
+            final o = Offset.lerp(a, b, t)!;
+            return Positioned(
               left: o.dx,
               top: o.dy,
               child: FractionalTranslation(
                 translation: const Offset(-0.5, -0.5),
-                child: Opacity(
-                  opacity: e > 0 ? (1 - e * 1.6).clamp(0.0, 1.0) : 1,
-                  child: Transform.scale(scale: 1 - 0.15 * t + 0.9 * Curves.easeOut.transform(e), child: enfant),
+                child: Transform.scale(
+                  scale: 1 + 0.15 * math.sin(t * math.pi) + 1.2 * e,
+                  child: Opacity(opacity: e > 0 ? 1 - e / 0.35 : 1, child: enfant),
                 ),
               ),
-            ),
-          ]);
-        },
-        child: Material(
-          color: Charte.palette.accentFonce,
-          elevation: 6,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 240),
-              child: Text('✗ ${widget.nom}',
-                  key: const ValueKey('etiquette-volante'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Charte.texte(16, gras: true, couleur: Charte.blanc)),
+            );
+          },
+          child: Material(
+            color: Charte.palette.accentFonce,
+            elevation: 6,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: Text('✗ ${widget.nom}',
+                    key: const ValueKey('etiquette-volante'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Charte.texte(16, gras: true, couleur: Charte.blanc)),
+              ),
             ),
           ),
         ),
-      ),
+      ]),
     );
   }
 }
 
-/// Éclats de l'étiquette supprimée : petits morceaux projetés en cercle, qui ralentissent et s'effacent.
+/// Éclatement de l'étiquette supprimée : anneau qui s'élargit, éclats de couleur projetés en cercle.
 class _Eclats extends CustomPainter {
-  _Eclats(this.centre, this.t, this.couleur);
+  _Eclats(this.centre, this.anim, this.debut, this.couleur) : super(repaint: anim);
   final Offset centre;
-  final double t;
+  final Animation<double> anim;
+  final double debut;
   final Color couleur;
+
+  static const _couleurs = [Color(0xFFE53935), Color(0xFFFB8C00), Color(0xFFFDD835)];
 
   @override
   void paint(Canvas canvas, Size size) {
-    const n = 14;
-    final p = Paint()..color = couleur.withValues(alpha: (1 - t).clamp(0.0, 1.0));
+    final brut = (anim.value - debut) / (1 - debut);
+    if (brut <= 0) return;
+    final t = Curves.easeOutCubic.transform(brut.clamp(0.0, 1.0));
+    // Les éclats restent bien visibles la première moitié, puis s'effacent.
+    final reste = (1 - (brut - 0.5) / 0.5).clamp(0.0, 1.0);
+    // Éclair et anneau.
+    canvas.drawCircle(centre, 30 + 40 * t,
+        Paint()..color = Colors.white.withValues(alpha: 0.7 * (1 - t).clamp(0.0, 1.0)));
+    canvas.drawCircle(
+        centre,
+        20 + 110 * t,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 8 * reste + 1
+          ..color = couleur.withValues(alpha: reste));
+    // Éclats.
+    const n = 22;
     for (var i = 0; i < n; i++) {
-      final angle = i * 2 * math.pi / n + (i.isEven ? 0.2 : -0.1);
-      final portee = (i.isEven ? 70.0 : 48.0) * t;
-      final o = centre + Offset(math.cos(angle) * portee * 1.5, math.sin(angle) * portee);
-      final cote = (i % 3 == 0 ? 9.0 : 6.0) * (1 - 0.5 * t);
+      final angle = i * 2 * math.pi / n + (i % 3) * 0.13;
+      final portee = (60.0 + (i * 37 % 70)) * t;
+      final o = centre + Offset(math.cos(angle) * portee * 1.6, math.sin(angle) * portee);
+      final cote = (10.0 + (i * 13 % 8)) * (1 - 0.4 * t);
+      final p = Paint()..color = (i.isEven ? couleur : _couleurs[i % 3]).withValues(alpha: reste);
       canvas.save();
       canvas.translate(o.dx, o.dy);
-      canvas.rotate(angle + t * 3);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: cote * 1.6, height: cote), const Radius.circular(2)), p);
+      canvas.rotate(angle + t * 4);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: cote * 1.5, height: cote * 0.8),
+              const Radius.circular(2)),
+          p);
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_Eclats ancien) => ancien.t != t;
+  bool shouldRepaint(_Eclats ancien) => ancien.centre != centre || ancien.couleur != couleur;
 }
 
 /// 21/12/2026 (Aristide) : flash d'une ligne d'article. Ajout : fond de la couleur de la palette qui s'efface en
