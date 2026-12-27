@@ -1552,7 +1552,7 @@ class _EtiquetteVolante extends StatefulWidget {
 
 class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerProviderStateMixin {
   // Retrait : léger déplacement et effacement progressif sur 1 s (21/12/2026, Aristide).
-  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1300 : 700))
+  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1050 : 700))
     ..forward().whenComplete(() {
       if (mounted) widget.fin();
     });
@@ -1612,13 +1612,12 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
 }
 
 /// Retrait (26/12/2026, Aristide) : vol de la ligne jusqu'à la zone de recherche, aussi fluide qu'à l'ajout
-/// (0,7 s, ligne droite), puis éclatement bien visible (0,6 s) : un anneau s'élargit, l'étiquette gonfle et
-/// disparaît, des éclats de couleur sont projetés tout autour.
+/// (0,7 s, ligne droite), puis l'étiquette se brise en petits débris qui disparaissent vite (0,35 s).
 extension on _EtiquetteVolanteState {
   Widget _retrait(BuildContext context) {
     final a = Offset(widget.depuis.left + 110, widget.depuis.center.dy);
     final b = widget.vers.center;
-    const finVol = 0.54;
+    const finVol = 0.67;
     final eclats = RepaintBoundary(
       child: SizedBox.expand(
         child: CustomPaint(painter: _Eclats(b, _anim, finVol, Charte.palette.accentFonce)),
@@ -1633,7 +1632,7 @@ extension on _EtiquetteVolanteState {
             final v = _anim.value;
             final t = Curves.easeInOutCubic.transform((v / finVol).clamp(0.0, 1.0));
             final e = ((v - finVol) / (1 - finVol)).clamp(0.0, 1.0);
-            if (e >= 0.35) return const SizedBox.shrink();
+            if (e >= 0.2) return const SizedBox.shrink();
             final o = Offset.lerp(a, b, t)!;
             return Positioned(
               left: o.dx,
@@ -1641,8 +1640,8 @@ extension on _EtiquetteVolanteState {
               child: FractionalTranslation(
                 translation: const Offset(-0.5, -0.5),
                 child: Transform.scale(
-                  scale: 1 + 0.15 * math.sin(t * math.pi) + 1.2 * e,
-                  child: Opacity(opacity: e > 0 ? 1 - e / 0.35 : 1, child: enfant),
+                  scale: 1 + 0.15 * math.sin(t * math.pi) + 0.3 * e,
+                  child: Opacity(opacity: e > 0 ? 1 - e / 0.2 : 1, child: enfant),
                 ),
               ),
             );
@@ -1669,7 +1668,8 @@ extension on _EtiquetteVolanteState {
   }
 }
 
-/// Éclatement de l'étiquette supprimée : anneau qui s'élargit, éclats de couleur projetés en cercle.
+/// Éclatement de l'étiquette supprimée (27/12/2026, Aristide) : de petits débris partent de toute la largeur de
+/// l'étiquette, à faible distance, et disparaissent vite ; pas d'anneau.
 class _Eclats extends CustomPainter {
   _Eclats(this.centre, this.anim, this.debut, this.couleur) : super(repaint: anim);
   final Offset centre;
@@ -1682,35 +1682,22 @@ class _Eclats extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final brut = (anim.value - debut) / (1 - debut);
-    if (brut <= 0) return;
-    final t = Curves.easeOutCubic.transform(brut.clamp(0.0, 1.0));
-    // Les éclats restent bien visibles la première moitié, puis s'effacent.
-    final reste = (1 - (brut - 0.5) / 0.5).clamp(0.0, 1.0);
-    // Éclair et anneau.
-    canvas.drawCircle(centre, 30 + 40 * t,
-        Paint()..color = Colors.white.withValues(alpha: 0.7 * (1 - t).clamp(0.0, 1.0)));
-    canvas.drawCircle(
-        centre,
-        20 + 110 * t,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 8 * reste + 1
-          ..color = couleur.withValues(alpha: reste));
-    // Éclats.
-    const n = 22;
+    if (brut <= 0 || brut >= 1) return;
+    final t = Curves.easeOutCubic.transform(brut);
+    final reste = 1 - brut * brut;
+    const n = 26;
     for (var i = 0; i < n; i++) {
-      final angle = i * 2 * math.pi / n + (i % 3) * 0.13;
-      final portee = (60.0 + (i * 37 % 70)) * t;
-      final o = centre + Offset(math.cos(angle) * portee * 1.6, math.sin(angle) * portee);
-      final cote = (10.0 + (i * 13 % 8)) * (1 - 0.4 * t);
-      final p = Paint()..color = (i.isEven ? couleur : _couleurs[i % 3]).withValues(alpha: reste);
+      // Point de départ réparti sur l'étiquette (environ 140 × 30).
+      final depart = centre + Offset(((i * 53) % 140) - 70.0, ((i * 31) % 30) - 15.0);
+      final angle = i * 2.4;
+      final portee = (14.0 + (i * 17 % 26)) * t;
+      final o = depart + Offset(math.cos(angle) * portee, math.sin(angle) * portee + 10 * t * t);
+      final cote = (3.0 + (i * 7 % 4)) * (1 - 0.5 * t);
+      final p = Paint()..color = (i % 3 == 0 ? _couleurs[i % 2] : couleur).withValues(alpha: reste);
       canvas.save();
       canvas.translate(o.dx, o.dy);
-      canvas.rotate(angle + t * 4);
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: cote * 1.5, height: cote * 0.8),
-              const Radius.circular(2)),
-          p);
+      canvas.rotate(angle + t * 5);
+      canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: cote * 1.4, height: cote), p);
       canvas.restore();
     }
   }
