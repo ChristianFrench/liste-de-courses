@@ -1560,6 +1560,9 @@ class _EtiquetteVolante extends StatefulWidget {
 
 class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerProviderStateMixin {
   // Retrait : léger déplacement et effacement progressif sur 1 s (21/12/2026, Aristide).
+  // Retrait : l'étiquette, et sa place exacte au moment d'éclater (27/12/2026, Aristide).
+  final _cleEtiquette = GlobalKey();
+  final _zone = <Rect>[];
   late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1050 : 700))
     ..forward().whenComplete(() {
       if (mounted) widget.fin();
@@ -1628,7 +1631,7 @@ extension on _EtiquetteVolanteState {
     const finVol = 0.67;
     final eclats = RepaintBoundary(
       child: SizedBox.expand(
-        child: CustomPaint(painter: _Eclats(b, _anim, finVol, Charte.palette.accentFonce)),
+        child: CustomPaint(painter: _Eclats(b, _anim, finVol, Charte.palette.accentFonce, _cleEtiquette, _zone)),
       ),
     );
     return IgnorePointer(
@@ -1640,6 +1643,14 @@ extension on _EtiquetteVolanteState {
             final v = _anim.value;
             final t = Curves.easeInOutCubic.transform((v / finVol).clamp(0.0, 1.0));
             final e = ((v - finVol) / (1 - finVol)).clamp(0.0, 1.0);
+            // En fin de vol, l'étiquette est centrée sur b : on relève sa taille pour que les débris partent
+            // exactement d'elle (27/12/2026, Aristide).
+            if (e > 0 && _zone.isEmpty) {
+              final r = _cleEtiquette.currentContext?.findRenderObject();
+              if (r is RenderBox && r.attached && r.hasSize) {
+                _zone.add(Rect.fromCenter(center: b, width: r.size.width, height: r.size.height));
+              }
+            }
             if (e >= 0.2) return const SizedBox.shrink();
             final o = Offset.lerp(a, b, t)!;
             return Positioned(
@@ -1655,6 +1666,7 @@ extension on _EtiquetteVolanteState {
             );
           },
           child: Material(
+            key: _cleEtiquette,
             color: Charte.palette.accentFonce,
             elevation: 6,
             borderRadius: BorderRadius.circular(16),
@@ -1679,8 +1691,10 @@ extension on _EtiquetteVolanteState {
 /// Éclatement de l'étiquette supprimée (27/12/2026, Aristide) : de petits débris partent de toute la largeur de
 /// l'étiquette, à faible distance, et disparaissent vite ; pas d'anneau.
 class _Eclats extends CustomPainter {
-  _Eclats(this.centre, this.anim, this.debut, this.couleur) : super(repaint: anim);
+  _Eclats(this.centre, this.anim, this.debut, this.couleur, this.etiquette, this.zone) : super(repaint: anim);
   final Offset centre;
+  final GlobalKey etiquette;
+  final List<Rect> zone;
   final Animation<double> anim;
   final double debut;
   final Color couleur;
@@ -1691,16 +1705,23 @@ class _Eclats extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final brut = (anim.value - debut) / (1 - debut);
     if (brut <= 0 || brut >= 1) return;
+    // Place de l'étiquette en fin de vol, relevée par _retrait (à défaut, une taille moyenne).
+    if (zone.isEmpty) {
+      zone.add(Rect.fromCenter(center: centre, width: 140, height: 30));
+    }
+    final z = zone.first;
     final t = Curves.easeOutCubic.transform(brut);
     final reste = 1 - brut * brut;
-    const n = 26;
+    final n = (z.width / 6).round().clamp(18, 40);
+    // Tirage fixe (même graine à chaque image) : chaque débris garde sa place et sa direction.
+    final hasard = math.Random(7);
     for (var i = 0; i < n; i++) {
-      // Point de départ réparti sur l'étiquette (environ 140 × 30).
-      final depart = centre + Offset(((i * 53) % 140) - 70.0, ((i * 31) % 30) - 15.0);
-      final angle = i * 2.4;
-      final portee = (14.0 + (i * 17 % 26)) * t;
-      final o = depart + Offset(math.cos(angle) * portee, math.sin(angle) * portee + 10 * t * t);
-      final cote = (3.0 + (i * 7 % 4)) * (1 - 0.5 * t);
+      // Point de départ réparti au hasard sur toute l'étiquette.
+      final depart = Offset(z.left + z.width * hasard.nextDouble(), z.top + z.height * hasard.nextDouble());
+      final angle = hasard.nextDouble() * 2 * math.pi;
+      final portee = (8.0 + 18 * hasard.nextDouble()) * t;
+      final o = depart + Offset(math.cos(angle) * portee, math.sin(angle) * portee);
+      final cote = (4.0 + 3 * hasard.nextDouble()) * (1 - 0.5 * t);
       final p = Paint()..color = (i % 3 == 0 ? _couleurs[i % 2] : couleur).withValues(alpha: reste);
       canvas.save();
       canvas.translate(o.dx, o.dy);
