@@ -72,7 +72,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
     final parRayon = EcranConstruction.parRayon;
     lancerVisite(context, [
       introduction('Préparer une liste de courses'),
-      EtapeVisite(_cleRecherche, 'Ajouter un article', 'Trois lettres, puis touchez l\'article.'),
+      EtapeVisite(_cleRecherche, 'Ajouter un article', 'Trois lettres, puis touchez l\'article ; deux touchers : avec sa promotion.'),
       if (ligne != null)
         EtapeVisite(ligne, 'Un article', '− et + : la quantité. Toucher la ligne : marque, promotion, consigne.'),
       EtapeVisite(_cleVisite['prete']!, 'Liste prête', 'Valider la liste : elle part dans les courses.'),
@@ -216,9 +216,16 @@ class _EcranConstructionState extends State<EcranConstruction> {
               onFocus: () {
                 if (_panneau != null) setState(() => _panneau = null);
               }, // raccourci : le bouton des consignes est à droite (21/12/2026)
-              onChoix: (p) => _ajouter(l, p, avecPromo: true),
+              // 27/12/2026 (Aristide) : un toucher ajoute l'article sans proposer de promotion ; deux touchers
+              // rapides l'ajoutent et ouvrent sa promotion.
+              onChoix: (p) => _ajouter(l, p),
+              onDoubleChoix: (p) => _ajouter(l, p, avecPromo: true),
               // « nut » → Pâte à tartiner chocolat · Nutella : l'article générique, avec sa marque.
               onMarque: (p, marque) {
+                if (etat.ligne(l, p.id) == null) etat.ajouterLigne(l, p.id);
+                _ajouter(l, etat.changerMarque(l, p, marque));
+              },
+              onDoubleMarque: (p, marque) {
                 if (etat.ligne(l, p.id) == null) etat.ajouterLigne(l, p.id);
                 _ajouter(l, etat.changerMarque(l, p, marque), avecPromo: true);
               },
@@ -884,6 +891,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
       _enVol.add(p.id);
     });
     // 04/11/2026 (Aristide) : la promotion se propose aussitôt, dans son volet (« Sans promo » le ferme).
+    // 27/12/2026 (Aristide) : seulement après deux touchers rapides sur l'article trouvé.
     // 21/12/2026 (Aristide) : l'étiquette volante part après le choix de la promotion.
     final g = etat.ligne(l, p.id);
     if (avecPromo && EcranConstruction.promoApresRecherche && g != null && g.promotion == null) {

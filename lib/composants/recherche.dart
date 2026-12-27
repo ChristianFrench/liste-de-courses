@@ -130,7 +130,13 @@ class ChampRecherche extends StatefulWidget {
     this.aide = 'Rechercher un article',
     this.annonce,
     this.onFocus,
+    this.onDoubleChoix,
+    this.onDoubleMarque,
   });
+
+  /// 27/12/2026 (Aristide) : deux touchers rapides sur un article trouvé l'ajoutent et ouvrent sa promotion.
+  final void Function(Produit p)? onDoubleChoix;
+  final void Function(Produit p, String marque)? onDoubleMarque;
   final Iterable<Produit> Function() produits;
   final void Function(Produit p) onChoix;
   final void Function(String nom)? onNouveau;
@@ -161,6 +167,7 @@ class ChampRecherche extends StatefulWidget {
 }
 
 class _ChampRechercheState extends State<ChampRecherche> {
+  bool _doubleTouche = false;
   final _texte = TextEditingController();
   final _focus = FocusNode();
 
@@ -257,10 +264,12 @@ class _ChampRechercheState extends State<ChampRecherche> {
         },
         onSelected: (o) {
           _fini();
+          final double = _doubleTouche;
+          _doubleTouche = false;
           if (o is (Produit, String)) {
-            widget.onMarque?.call(o.$1, o.$2);
+            ((double ? widget.onDoubleMarque : null) ?? widget.onMarque)?.call(o.$1, o.$2);
           } else if (o is Produit) {
-            widget.onChoix(o);
+            ((double ? widget.onDoubleChoix : null) ?? widget.onChoix)(o);
           } else if (o is _AutreSecteur) {
             widget.onNouveau?.call(o.nom);
           } else if (o is String) {
@@ -339,7 +348,16 @@ class _ChampRechercheState extends State<ChampRecherche> {
                         for (final (i, o) in options.indexed)
                           InkWell(
                             key: ValueKey('option-recherche-$i'),
-                            onTap: () => choisir(o),
+                            onTap: () {
+                              _doubleTouche = false;
+                              choisir(o);
+                            },
+                            onDoubleTap: widget.onDoubleChoix == null || (o is! Produit && o is! (Produit, String))
+                                ? null
+                                : () {
+                                    _doubleTouche = true;
+                                    choisir(o);
+                                  },
                             child: Container(
                               constraints: const BoxConstraints(minHeight: 48),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

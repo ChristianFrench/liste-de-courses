@@ -571,6 +571,7 @@ class Aides {
       "promo|Sur une ligne|P = promotion, ×6 = packaging, puis la consigne.\n"
       "#Vous pouvez\n"
       "recherche|Ajouter un article|Taper trois lettres, toucher l'article : une étiquette le suit jusqu'à sa ligne.\n"
+      "promo|Avec sa promotion|Deux touchers rapides sur l'article trouvé ouvrent aussi sa promotion.\n"
       "plus|Créer un article|« Créer « … » » s'il manque au catalogue.\n"
       "calcul|− et +|Régler la quantité ; à 0, l'article est retiré.\n"
       "toucher|Toucher une ligne|Packaging, consigne, promotion, marque.\n"

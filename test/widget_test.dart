@@ -798,6 +798,7 @@ void main() {
       // Le produit générique d'abord, puis ses déclinaisons de marque (08/11/2026), dans le même secteur.
       expect(find.text('Frais › Charcuterie'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('option-recherche-0')));
+      await tester.pump(const Duration(milliseconds: 400)); // délai du double toucher
       await tester.pumpAndSettle();
       expect(_nbEnPreparation(tester), 1);
       expect(find.text('Charcuterie'), findsOneWidget);
@@ -873,6 +874,7 @@ void main() {
         await tester.enterText(find.byKey(const ValueKey('champ-recherche')), t);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('option-recherche-0')));
+        await tester.pump(const Duration(milliseconds: 400)); // délai du double toucher
         await tester.pumpAndSettle();
         // Article absent du catalogue : une seule fenêtre, rayon « Ne pas ranger » par défaut.
         if (find.text('Ajouter').evaluate().isNotEmpty) await _toucher(tester, find.text('Ajouter'));
@@ -902,6 +904,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('champ-recherche')), 'huile oli');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('option-recherche-0')));
+      await tester.pump(const Duration(milliseconds: 400)); // délai du double toucher
       await tester.pumpAndSettle();
       expect(etat.ligne(l, huile.id), isNotNull, reason: 'ajouté à la liste');
       expect(find.byKey(const ValueKey('option-recherche-0')), findsNothing, reason: 'liste des trouvés fermée');
@@ -912,6 +915,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('champ-recherche')), 'huile oli');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('option-recherche-0')));
+      await tester.pump(const Duration(milliseconds: 400)); // délai du double toucher
       await tester.pumpAndSettle();
       expect(l.lignes.length, n);
       await tester.pump(const Duration(seconds: 4));
@@ -1241,6 +1245,9 @@ void main() {
       EcranConstruction.promoApresRecherche = true;
       await tester.enterText(find.byKey(const ValueKey('champ-recherche')), 'dentif');
       await tester.pumpAndSettle();
+      // 27/12/2026 : deux touchers rapides sur l'article trouvé : ajout puis volet « Promo ».
+      await tester.tap(find.byKey(const ValueKey('option-recherche-0')));
+      await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(find.byKey(const ValueKey('option-recherche-0')));
       await tester.pumpAndSettle();
       // 04/11/2026 : après l'ajout par la recherche, le volet « Promo » : la nature, la valeur, OK
