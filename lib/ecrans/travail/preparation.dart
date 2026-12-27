@@ -913,7 +913,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   Future<void> _retirerEnVue(Liste l, String produitId, {Rect? depuis}) async {
     _amener(produitId, essais: 4, flash: _Effet.retrait, depuis: depuis);
     // Défilement (≤ 0,35 s) puis flash gris et repli de la ligne (_Flash.dureeRetrait).
-    await Future<void>.delayed(const Duration(milliseconds: 350) + _Flash.dureeRetrait);
+    await Future<void>.delayed(const Duration(milliseconds: 350) + _EtiquetteVolante.dureeRetrait);
     _flashs.remove(produitId);
     if (!mounted || etat.ligne(l, produitId) == null) return;
     etat.basculer(l, produitId);
@@ -982,7 +982,9 @@ class _EcranConstructionState extends State<EcranConstruction> {
     if (g == null) return;
     HapticFeedback.mediumImpact();
     _voler(p.id, null, retrait: true);
-    Future<void>.delayed(_Flash.dureeRetrait, () {
+    // 27/12/2026 (Aristide) : la liste n'est modifiée (base, message « retiré ») qu'après le vol et l'éclatement,
+    // pour que rien ne vienne saccader l'animation ; la ligne reste repliée en attendant.
+    Future<void>.delayed(_EtiquetteVolante.dureeRetrait, () {
       _flashs.remove(p.id);
       if (!mounted) return;
       if (etat.ligne(l, p.id) != g) return setState(() {});
@@ -1548,6 +1550,9 @@ class _EtiquetteVolante extends StatefulWidget {
   const _EtiquetteVolante(
       {required this.nom, required this.depuis, required this.vers, required this.fin, this.retrait = false});
 
+  /// Retrait : vol (0,7 s) puis éclatement (0,35 s).
+  static const dureeRetrait = Duration(milliseconds: 1050);
+
   final String nom;
   final bool retrait;
   final Rect depuis;
@@ -1563,7 +1568,8 @@ class _EtiquetteVolanteState extends State<_EtiquetteVolante> with SingleTickerP
   // Retrait : l'étiquette, et sa place exacte au moment d'éclater (27/12/2026, Aristide).
   final _cleEtiquette = GlobalKey();
   final _zone = <Rect>[];
-  late final _anim = AnimationController(vsync: this, duration: Duration(milliseconds: widget.retrait ? 1050 : 700))
+  Offset? _dernier;
+  late final _anim = AnimationController(vsync: this, duration: widget.retrait ? _EtiquetteVolante.dureeRetrait : const Duration(milliseconds: 700))
     ..forward().whenComplete(() {
       if (mounted) widget.fin();
     });
@@ -1645,14 +1651,16 @@ extension on _EtiquetteVolanteState {
             final e = ((v - finVol) / (1 - finVol)).clamp(0.0, 1.0);
             // En fin de vol, l'étiquette est centrée sur b : on relève sa taille pour que les débris partent
             // exactement d'elle (27/12/2026, Aristide).
+            // Les débris partent de la dernière place où l'étiquette a été dessinée (27/12/2026, Aristide).
             if (e > 0 && _zone.isEmpty) {
               final r = _cleEtiquette.currentContext?.findRenderObject();
               if (r is RenderBox && r.attached && r.hasSize) {
-                _zone.add(Rect.fromCenter(center: b, width: r.size.width, height: r.size.height));
+                _zone.add(Rect.fromCenter(center: _dernier ?? b, width: r.size.width, height: r.size.height));
               }
             }
             if (e >= 0.2) return const SizedBox.shrink();
             final o = Offset.lerp(a, b, t)!;
+            if (e == 0) _dernier = o;
             return Positioned(
               left: o.dx,
               top: o.dy,
