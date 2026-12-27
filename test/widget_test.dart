@@ -586,6 +586,8 @@ void main() {
     });
 
     testWidgets('en-tête : glisser change d\'onglet ; synchronisation et aide dans un volet du bas', (tester) async {
+      aideDynamiqueActive = false; // ce test vérifie l'aide en texte
+      addTearDown(() => aideDynamiqueActive = true);
       await _lancer(tester);
       expect(find.textContaining('Version '), findsOneWidget, reason: 'numéro de version en haut de l\'accueil');
       expect(find.byType(EnTeteFenetre), findsNothing, reason: 'pas de bandeau de titre sur l\'accueil');

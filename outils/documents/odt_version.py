@@ -257,6 +257,32 @@ corps += p('') + h('1. Contenu livré') + puces(CONTENU_105)
 corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
 corps += h('3. Écarts et points ouverts') + puces(OUVERTS_105)
 ecrire('Fiche d\'evolution 1.0.4.odt', 'Fiche d\'evolution 1.0.5.odt', corps, t, 'Fiche d\'évolution 1.0.5')
+# ------------------------------------------------------------------ Fiche d'évolution 1.0.6
+DATE = '28 décembre 2026'
+CONTENU_106 = [
+    ('Aide dynamique dans toutes les versions :', 'le « ? » lance la visite de l\'écran réel aussi dans les applications Android et Windows ; message initial nommant la fonction de l\'écran, éléments éclairés à leur place, du plus important au moins important, textes brefs ; l\'aide en texte reste accessible à la fin.'),
+    ('Aide de l\'accueil :', 'la première étape donne le rôle de chacun des cinq boutons du bas (Accueil, Recettes, Préparer, Courses, Gérer).'),
+    ('Retrait d\'un article :', 'l\'étiquette quitte la ligne, qui se replie, vole jusqu\'à la zone de recherche puis se brise en petits débris qui disparaissent vite ; la liste n\'est modifiée qu\'après l\'animation, pour qu\'elle reste fluide.'),
+    ('Promotion à l\'ajout :', 'un toucher sur l\'article trouvé l\'ajoute sans proposer de promotion ; deux touchers rapides l\'ajoutent et ouvrent son volet de promotion.'),
+]
+OUVERTS_106 = [
+    'Quand cesser de présenter recettes et oubliés : proposition faite le 21/12, en attente de décision.',
+    'Icône tirée de la mascotte : choisie, usage non décidé.',
+    'Versions de base et premium : discussion en cours, rien de programmé.',
+]
+t = Tables()
+corps = p('Fiche d\'évolution — version 1.0.6', 'Titre') + p(f'Emplettes — la liste de courses du foyer, de la recette au chariot — {DATE}', 'SousTitre')
+corps += t.table([4.0, 13.0], ['Rubrique', 'Valeur'], [
+    ['Version', '1.0.6'],
+    ['Date', DATE],
+    ['Origine', 'Retours du maître d\'ouvrage du 26 au 27 décembre 2026, puis « Généraliser à toutes les versions. Générer tout »'],
+    ['Plateformes', 'Android (APK et APK de démonstration), Windows (installateur), web (navigateur, iPhone, iPad, PC), console Windows du catalogue.'],
+    ['Version précédente', '1.0.5 — 23 décembre 2026'],
+])
+corps += p('') + h('1. Contenu livré') + puces(CONTENU_106)
+corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
+corps += h('3. Écarts et points ouverts') + puces(OUVERTS_106)
+ecrire('Fiche d\'evolution 1.0.5.odt', 'Fiche d\'evolution 1.0.6.odt', corps, t, 'Fiche d\'évolution 1.0.6')
 # ------------------------------------------------------------------ Cahier de tests 1.0
 ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Premier lancement sur un appareil neuf : choisir « Seul ».', 'Catalogue commun, enseignes et listes d\'exemple ; Accueil avec « Comment ça marche ».', 'Oui'),
@@ -271,7 +297,8 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Préparation : toucher le bouton des oubliés, cocher puis décocher un oubli.', 'Le volet s\'ouvre (aucun par défaut) ; l\'étiquette vole jusqu\'à la ligne ajoutée ; au décochage, la ligne se replie et l\'étiquette s\'efface.', 'Partiel'),
     ('Préparation : bouton des recettes, toucher une recette, cocher un ingrédient.', 'Les ingrédients d\'une seule recette se déplient ; l\'ingrédient va dans la liste, sans passer par la page de la recette.', 'Partiel'),
     ('Ignorer une recette dans une liste ; ouvrir une autre liste en préparation.', 'La recette reste à traiter dans l\'autre liste.', 'Oui'),
-    ('Toucher la zone de recherche, ajouter un article, choisir la promotion.', 'Le volet ouvert se replie ; le clavier recouvre le bas sans le déplacer ; le nom s\'affiche dans la zone, puis l\'étiquette vole jusqu\'à la ligne.', '—'),
+    ('Toucher la zone de recherche, ajouter un article d\'un toucher, puis un autre de deux touchers rapides.', 'Le volet ouvert se replie ; le clavier recouvre le bas sans le déplacer ; le premier s\'ajoute sans promotion, le second ouvre son volet de promotion ; le nom s\'affiche dans la zone, puis l\'étiquette vole jusqu\'à la ligne.', 'Oui'),
+    ('Retirer un article (− à 1, ou décocher un oubli).', 'La ligne se replie ; l\'étiquette vole jusqu\'à la recherche, sans saccade, et s\'y brise en petits débris ; « retiré » s\'affiche ensuite avec « Annuler ».', '—'),
     ('Renommer une liste : nom libre avec, puis sans « Ajouter le magasin et la date ».', '« Anniversaire · Magasin du jj/mm/aaaa », puis « Anniversaire » ; nom vide = magasin et date.', '—'),
     ('Préparation : toucher « A→Z », puis le toucher de nouveau.', 'Secteurs par ordre alphabétique de leur nom, avec leurs bandeaux, puis de nouveau dans l\'ordre du catalogue ; le choix est retrouvé au lancement suivant.', '—'),
     ('Préparation : chercher un article courant (ex. « lait »).', 'Chaque article n\'est proposé qu\'une fois (même nom, même secteur, même marque).', '—'),
@@ -287,7 +314,7 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('« Terminer » : bilan, montant, résumé au foyer.', 'Manquants, pas besoin et non cochés listés ; le mail part ; la course passe dans Terminées.', 'Partiel'),
     ('Refaire une course dans le même magasin.', 'Le parcours appris range la liste dans l\'ordre des coches précédentes.', 'Oui'),
     ('Toucher « ? » sur plusieurs écrans, puis l\'icône des gestes.', 'L\'aide décrit l\'écran en points à icône ; les gestes s\'affichent.', 'Oui'),
-    ('Démonstration ou version web : toucher « ? » sur l\'Accueil, la préparation, les courses, Gérer.', 'Message initial nommant la fonction de l\'écran ; chaque élément éclairé à sa place (barre du bas en premier sur l\'Accueil) ; textes brefs ; « Aide en texte » à la fin.', '—'),
+    ('Toucher « ? » sur l\'Accueil, la préparation, les courses, Gérer (toutes versions).', 'Message initial nommant la fonction de l\'écran ; chaque élément éclairé à sa place (barre du bas en premier sur l\'Accueil) ; textes brefs ; « Aide en texte » à la fin.', '—'),
     ('Préparation présentée par rayon.', 'Dans chaque rayon, articles par secteur puis A→Z, sans bandeaux de secteur ; le mail suit cet ordre.', '—'),
     ('Mise à jour Android ou Windows avec l\'application ouverte.', 'L\'installation aboutit ; l\'application redémarre dans la nouvelle version.', '—'),
     ('Descendre puis remonter une longue liste.', 'La barre des onglets s\'efface puis revient.', 'Oui'),
@@ -305,11 +332,11 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Site emplettes.eu : Accueil (chiffres, vidéo), Découvrir sur téléphone, Essayer.', 'Chiffres à jour ; écran lisible avec son explication ; la démonstration s\'ouvre.', '—'),
 ]
 t = Tables()
-corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.5 — {DATE}', 'SousTitre')
+corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.6 — {DATE}', 'SousTitre')
 corps += h('1. Mode d\'emploi')
-corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4 et 1.0.5.'))
+corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5 et 1.0.6.'))
 corps += p(escape('Colonne « Auto » : « Oui » = rejoué par GitHub à chaque compilation ; « Partiel » = en partie ; « — » = manuel. Colonnes Windows, Android et Web : « OK » ou « KO ». Les essais de foyer demandent deux appareils.'))
 corps += h('2. Essais') + t.table([1.0, 5.4, 5.0, 1.2, 1.5, 1.5, 1.4], ['N°', 'Procédure', 'Résultat attendu', 'Auto', 'Windows', 'Android', 'Web'],
                                   [[f'T{i}', a, b, c, '', '', ''] for i, (a, b, c) in enumerate(ESSAIS, 1)])
 corps += h('3. Observations') + t.table([1.4, 2.4, 8.6, 4.6], ['N°', 'Plateforme', 'Constat', 'Suite donnée'], [['', '', '', ''] for _ in range(8)])
-ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.5')
+ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.6')

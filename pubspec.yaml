@@ -1,7 +1,7 @@
 name: liste_de_courses
 description: Liste de courses partagée (Android, iPhone, Windows)
 publish_to: 'none'
-version: 1.0.5+13
+version: 1.0.6+14
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

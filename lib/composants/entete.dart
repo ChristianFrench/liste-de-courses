@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
-import '../donnees/demonstration.dart';
 import '../donnees/modele.dart';
 import '../donnees/synchro.dart';
 import '../ecrans/partage.dart' show montrerEtatSynchro;
@@ -330,7 +328,9 @@ void aideDynamique(BuildContext context, String titre, String texte) => aideDyna
     ? visiteDepuisTexte(context, texte, ecran: titre, aideTexte: () => montrerAide(context, titre, texte))
     : montrerAide(context, titre, texte);
 
-bool get aideDynamiqueActive => demonstration || kIsWeb;
+// 28/12/2026 (Aristide) : « Généraliser à toutes les versions » : l'aide dynamique partout.
+// Les tests de l'aide en texte la désactivent.
+bool aideDynamiqueActive = true;
 
 Future<void> montrerAide(BuildContext context, String titre, String texte) {
   final lignes = texte.split('\n');

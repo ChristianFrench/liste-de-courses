@@ -162,7 +162,10 @@ void main() {
         await tester.pumpAndSettle();
         await _capture('v03 Recherche-$t');
       }
-      await _toucher(tester, find.text('Camembert').first);
+      // 27/12/2026 : un toucher ajoute sans promotion (attente du délai du double toucher).
+      await tester.tap(find.text('Camembert').first);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await _capture('v04 Promo-proposee');
       await _essayer('Sans promo', () => _toucher(tester, find.text('Sans promo')));
       FocusManager.instance.primaryFocus?.unfocus();
