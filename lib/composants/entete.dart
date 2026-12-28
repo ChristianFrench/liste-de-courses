@@ -115,8 +115,10 @@ class EnTeteFenetre extends StatelessWidget {
                       child: RepereAide('titre', child: InkWell(
                         key: const ValueKey('titre-actions'),
                         borderRadius: BorderRadius.circular(8),
+                        // 28/12/2026 (Aristide) : le titre garde son volet (actions, ou aide en texte s'il n'y a pas
+                        // d'action) ; l'aide dynamique se lance par le « ? ».
                         onTap: () => actions.isEmpty
-                            ? (onAide ?? () => aideDynamique(context, titre, aide ?? Aides.generale))()
+                            ? montrerAide(context, titre, aide ?? Aides.generale)
                             : menuActions(context, titre: titre, actions: [
                                 ...actions,
                                 ActionLigne(Icons.help_outline, 'Aide', onAide ?? () => aideDynamique(context, titre, aide ?? Aides.generale)),
