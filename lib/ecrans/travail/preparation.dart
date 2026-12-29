@@ -98,7 +98,7 @@ class _EcranConstructionState extends State<EcranConstruction> {
   void _voler(String produitId, Rect? depuis, {bool retrait = false}) {
     final ligne = _rectDe(_lignes[produitId]?.currentContext);
     final nom = etat.produit(produitId)?.nom;
-    final overlay = Overlay.maybeOf(context);
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
     // Retrait (26/12/2026, Aristide) : l'étiquette vole jusqu'à la zone de recherche, en haut de la liste, où elle
     // éclate.
     final autre = retrait ? _rectDe(_cleRecherche.currentContext) : depuis;
@@ -1541,7 +1541,8 @@ enum _Effet { ajout, retrait }
 Rect? _rectDe(BuildContext? c) {
   final r = c != null && c.mounted ? c.findRenderObject() : null;
   if (r is! RenderBox || !r.hasSize || !r.attached) return null;
-  return r.localToGlobal(Offset.zero) & r.size;
+  // Repère de la couche du dessus, où vole l'étiquette (juste aussi sur Windows, où l'écran est mis à l'échelle).
+  return zoneDans(r, c!);
 }
 
 /// 21/12/2026 (Aristide, proposition 3) : étiquette au nom de l'article ajouté qui vole de l'endroit touché (case

@@ -125,11 +125,11 @@ class _EcranRecettesState extends State<EcranRecettes> {
           : ListView(padding: const EdgeInsets.only(bottom: 16), children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: ChampRechercheRecette(
+                child: RepereAide('recherche', child: ChampRechercheRecette(
                   champ: _champ,
                   cle: const ValueKey('chercher-recette'),
                   onTexte: (v) => _changer(() => _filtre.texte = v),
-                ),
+                )),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),

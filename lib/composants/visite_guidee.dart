@@ -53,7 +53,16 @@ Rect? _rect(GlobalKey? cle) {
   final c = cle?.currentContext;
   final r = c?.findRenderObject();
   if (r is! RenderBox || !r.hasSize || !r.attached) return null;
-  return r.localToGlobal(Offset.zero) & r.size;
+  return zoneDans(r, c!);
+}
+
+/// Zone d'un élément dans le repère de la couche du dessus (Overlay racine), où sont dessinés la visite et les
+/// étiquettes volantes. 29/12/2026 : sur Windows (et navigateur de PC), l'application est réduite ou agrandie à la
+/// taille d'un téléphone (FormatTelephone, FittedBox) : les coordonnées de la fenêtre ne conviennent pas.
+Rect zoneDans(RenderBox r, BuildContext c) {
+  final o = Overlay.maybeOf(c, rootOverlay: true)?.context.findRenderObject();
+  final ancetre = o is RenderBox && o.attached ? o : null;
+  return r.localToGlobal(Offset.zero, ancestor: ancetre) & r.size;
 }
 
 class _Visite extends StatefulWidget {
@@ -295,7 +304,8 @@ void visiteDepuisTexte(BuildContext context, String texte, {String? ecran, VoidC
   final reperes = {...ReperesAide.globaux, ...?ReperesAide.de(context)?.cles};
   // Tout l'écran (barre des onglets comprise) ; seuls comptent les textes réellement touchables au premier plan.
   final racine = WidgetsBinding.instance.rootElement ?? context;
-  final textes = _textesVisibles(racine, MediaQuery.sizeOf(context), View.of(context).viewId);
+  final repere = Overlay.maybeOf(context, rootOverlay: true)?.context.findRenderObject();
+  final textes = _textesVisibles(racine, MediaQuery.sizeOf(context), View.of(context).viewId, repere);
   final visite = visites[texte];
   if (visite != null) {
     final etapes = <EtapeVisite>[introduction(visite.fonction)];
@@ -367,8 +377,11 @@ void visiteDepuisTexte(BuildContext context, String texte, {String? ecran, VoidC
 
 /// Les textes affichés sur l'écran courant (pas ceux des onglets cachés), avec la zone à montrer : la ligne ou le
 /// bouton qui les porte quand il est touchable, sinon le texte lui-même.
-List<(String, Rect)> _textesVisibles(BuildContext racine, Size ecran, int vue) {
+List<(String, Rect)> _textesVisibles(BuildContext racine, Size ecran, int vue, RenderObject? repere) {
   final res = <(String, Rect)>[];
+  // Zone dans le repère de la couche du dessus ; le test de premier plan se fait, lui, en coordonnées de fenêtre.
+  Rect zoneDe(RenderBox r) => r.localToGlobal(Offset.zero, ancestor: repere) & r.size;
+  Offset centreFenetre(RenderBox r) => r.localToGlobal(r.size.center(Offset.zero));
   void visiter(Element e, Element? touchable) {
     final w = e.widget;
     if (w is Offstage && w.offstage) return;
@@ -378,8 +391,8 @@ List<(String, Rect)> _textesVisibles(BuildContext racine, Size ecran, int vue) {
     if (w is Tooltip && w.message != null) {
       final r = e.findRenderObject();
       if (r is RenderBox && r.attached && r.hasSize) {
-        final zone = r.localToGlobal(Offset.zero) & r.size;
-        if (zone.top >= 0 && zone.bottom <= ecran.height && zone.width > 0 && _auPremierPlan(r, zone.center, vue)) {
+        final zone = zoneDe(r);
+        if (zone.top >= 0 && zone.bottom <= ecran.height && zone.width > 0 && _auPremierPlan(r, centreFenetre(r), vue)) {
           res.add((normaliser(w.message!), zone));
         }
       }
@@ -387,12 +400,12 @@ List<(String, Rect)> _textesVisibles(BuildContext racine, Size ecran, int vue) {
     final r = e.renderObject;
     if (r is RenderParagraph && r.attached && r.hasSize) {
       final texte = r.text.toPlainText().trim();
-      final zone = r.localToGlobal(Offset.zero) & r.size;
-      if (texte.isNotEmpty && zone.top >= 0 && zone.bottom <= ecran.height && zone.width > 0 && _auPremierPlan(r, zone.center, vue)) {
+      final zone = zoneDe(r);
+      if (texte.isNotEmpty && zone.top >= 0 && zone.bottom <= ecran.height && zone.width > 0 && _auPremierPlan(r, centreFenetre(r), vue)) {
         Rect montre = zone;
         final t = touchable?.renderObject;
         if (t is RenderBox && t.attached && t.hasSize) {
-          final rt = t.localToGlobal(Offset.zero) & t.size;
+          final rt = zoneDe(t);
           if (rt.height <= 100 && rt.contains(zone.center)) montre = rt;
         }
         res.add((normaliser(texte), montre));
