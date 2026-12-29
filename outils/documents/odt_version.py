@@ -283,6 +283,27 @@ corps += p('') + h('1. Contenu livré') + puces(CONTENU_106)
 corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
 corps += h('3. Écarts et points ouverts') + puces(OUVERTS_106)
 ecrire('Fiche d\'evolution 1.0.5.odt', 'Fiche d\'evolution 1.0.6.odt', corps, t, 'Fiche d\'évolution 1.0.6')
+# ------------------------------------------------------------------ Fiche d'évolution 1.0.7
+DATE = '29 décembre 2026'
+CONTENU_107 = [
+    ('Titre de l\'écran :', 'le toucher (ou sa flèche) rouvre son volet comme avant : les actions de l\'écran suivies d\'« Aide », ou l\'aide en texte s\'il n\'y a pas d\'action ; l\'aide dynamique se lance par le « ? ».'),
+    ('Windows et navigateur de PC :', 'l\'aide dynamique éclaire les bons éléments et les étiquettes volantes arrivent à la bonne place, malgré la mise à l\'échelle de l\'écran au format téléphone.'),
+    ('Recettes :', 'l\'aide dynamique éclaire tout le champ de recherche.'),
+]
+OUVERTS_107 = OUVERTS_106
+t = Tables()
+corps = p('Fiche d\'évolution — version 1.0.7', 'Titre') + p(f'Emplettes — la liste de courses du foyer, de la recette au chariot — {DATE}', 'SousTitre')
+corps += t.table([4.0, 13.0], ['Rubrique', 'Valeur'], [
+    ['Version', '1.0.7'],
+    ['Date', DATE],
+    ['Origine', 'Retours du maître d\'ouvrage des 28 et 29 décembre 2026 (menu du titre, cadrage de l\'aide sur Windows), puis « ok » pour le dépôt officiel'],
+    ['Plateformes', 'Android (APK et APK de démonstration), Windows (installateur), web (navigateur, iPhone, iPad, PC), console Windows du catalogue.'],
+    ['Version précédente', '1.0.6 — 28 décembre 2026'],
+])
+corps += p('') + h('1. Contenu livré') + puces(CONTENU_107)
+corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
+corps += h('3. Écarts et points ouverts') + puces(OUVERTS_107)
+ecrire('Fiche d\'evolution 1.0.6.odt', 'Fiche d\'evolution 1.0.7.odt', corps, t, 'Fiche d\'évolution 1.0.7')
 # ------------------------------------------------------------------ Cahier de tests 1.0
 ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Premier lancement sur un appareil neuf : choisir « Seul ».', 'Catalogue commun, enseignes et listes d\'exemple ; Accueil avec « Comment ça marche ».', 'Oui'),
@@ -314,7 +335,8 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('« Terminer » : bilan, montant, résumé au foyer.', 'Manquants, pas besoin et non cochés listés ; le mail part ; la course passe dans Terminées.', 'Partiel'),
     ('Refaire une course dans le même magasin.', 'Le parcours appris range la liste dans l\'ordre des coches précédentes.', 'Oui'),
     ('Toucher « ? » sur plusieurs écrans, puis l\'icône des gestes.', 'L\'aide décrit l\'écran en points à icône ; les gestes s\'affichent.', 'Oui'),
-    ('Toucher « ? » sur l\'Accueil, la préparation, les courses, Gérer (toutes versions).', 'Message initial nommant la fonction de l\'écran ; chaque élément éclairé à sa place (barre du bas en premier sur l\'Accueil) ; textes brefs ; « Aide en texte » à la fin.', '—'),
+    ('Toucher le titre d\'un écran avec actions, puis d\'un écran sans action (Préparer).', 'Volet des actions suivies d\'« Aide » ; sans action, l\'aide en texte.', 'Oui'),
+    ('Toucher « ? » sur l\'Accueil, la préparation, les courses, Gérer (toutes versions, Windows compris).', 'Message initial nommant la fonction de l\'écran ; chaque élément éclairé à sa place (barre du bas en premier sur l\'Accueil) ; textes brefs ; « Aide en texte » à la fin.', '—'),
     ('Préparation présentée par rayon.', 'Dans chaque rayon, articles par secteur puis A→Z, sans bandeaux de secteur ; le mail suit cet ordre.', '—'),
     ('Mise à jour Android ou Windows avec l\'application ouverte.', 'L\'installation aboutit ; l\'application redémarre dans la nouvelle version.', '—'),
     ('Descendre puis remonter une longue liste.', 'La barre des onglets s\'efface puis revient.', 'Oui'),
@@ -332,11 +354,11 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Site emplettes.eu : Accueil (chiffres, vidéo), Découvrir sur téléphone, Essayer.', 'Chiffres à jour ; écran lisible avec son explication ; la démonstration s\'ouvre.', '—'),
 ]
 t = Tables()
-corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.6 — {DATE}', 'SousTitre')
+corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.7 — {DATE}', 'SousTitre')
 corps += h('1. Mode d\'emploi')
-corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5 et 1.0.6.'))
+corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6 et 1.0.7.'))
 corps += p(escape('Colonne « Auto » : « Oui » = rejoué par GitHub à chaque compilation ; « Partiel » = en partie ; « — » = manuel. Colonnes Windows, Android et Web : « OK » ou « KO ». Les essais de foyer demandent deux appareils.'))
 corps += h('2. Essais') + t.table([1.0, 5.4, 5.0, 1.2, 1.5, 1.5, 1.4], ['N°', 'Procédure', 'Résultat attendu', 'Auto', 'Windows', 'Android', 'Web'],
                                   [[f'T{i}', a, b, c, '', '', ''] for i, (a, b, c) in enumerate(ESSAIS, 1)])
 corps += h('3. Observations') + t.table([1.4, 2.4, 8.6, 4.6], ['N°', 'Plateforme', 'Constat', 'Suite donnée'], [['', '', '', ''] for _ in range(8)])
-ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.6')
+ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.7')
