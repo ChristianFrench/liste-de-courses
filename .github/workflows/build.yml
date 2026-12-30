@@ -58,9 +58,10 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
+          set +e
           flutter test test/synchro_serveur_reel.dart --reporter expanded > reel.log 2>&1
           grep -o '::\(notice\|warning\) title=.*' reel.log || true
-          grep -q 'All tests passed' reel.log || { echo "::warning title=Synchronisation, serveur réel::échec"; tail -n 30 reel.log; exit 1; }
+          grep -q 'All tests passed' reel.log || { echo "::warning title=Synchronisation, serveur réel::échec"; grep -E 'Expected|Actual|Which|reason|Exception|\[E\]' reel.log | head -40; tail -n 30 reel.log; exit 1; }
       - name: Deux appareils sur le serveur OVH d'Emplettes (partage, messages, relais de mails)
         if: always() && env.MQTT_HOTE_VPS != ''
         continue-on-error: true
@@ -73,9 +74,10 @@ jobs:
         run: |
           curl -fsS "https://ntfy.$VPS_HOTE/v1/health" && echo " ntfy bon" || echo "::warning title=Serveur OVH::ntfy injoignable"
           curl -fsS "https://$VPS_HOTE/api/mail/etat" && echo " relais bon" || echo "::warning title=Serveur OVH::relais de mails injoignable"
+          set +e
           flutter test test/synchro_serveur_reel.dart --reporter expanded > vps.log 2>&1
           grep -o '::\(notice\|warning\) title=.*' vps.log || true
-          grep -q 'All tests passed' vps.log || { echo "::warning title=Synchronisation, serveur OVH::échec"; tail -n 30 vps.log; exit 1; }
+          grep -q 'All tests passed' vps.log || { echo "::warning title=Synchronisation, serveur OVH::échec"; grep -E 'Expected|Actual|Which|reason|Exception|\[E\]' vps.log | head -40; tail -n 30 vps.log; exit 1; }
       - name: Captures des écrans (branche « captures »)
         if: always() && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[rapide]') && !contains(github.event.head_commit.message, '[web]') && !contains(github.event.head_commit.message, '[apk]')
         env:
