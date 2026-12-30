@@ -279,6 +279,7 @@ void main() {
       ta.publier('$base/etat/NOEUDA/${e.key}', CatalogueCommun.emballer({'de': 'NOEUDA', 'objets': e.value}), retenu: true);
     }
     ta.publier('$base/sommaire/NOEUDA', jsonEncode({'de': 'NOEUDA', 'parts': sommaire}), retenu: true);
+    await Future<void>.delayed(const Duration(seconds: 4)); // le temps que le serveur ait tout reçu
     await ta.fermer();
 
     int etatsRecus() => s.receptionsParGenre['etat']?.$1 ?? 0;
