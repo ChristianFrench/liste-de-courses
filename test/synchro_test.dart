@@ -763,7 +763,7 @@ void main() {
     expect(e.reprendreProduitsDeMarque(), 0, reason: 'une seule fois');
   });
 
-  testWidgets('réception en nombre : fenêtre bloquante au-delà du seuil, levée après 2 s de calme (10/12/2026)', (t) async {
+  testWidgets('réception en nombre : barre (non bloquante depuis le 30/12/2026) au-delà du seuil, levée après 2 s de calme (10/12/2026)', (t) async {
     {
       final s = Synchro.instance;
       s.noterRafale(recus: 3);

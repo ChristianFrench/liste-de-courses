@@ -36,6 +36,9 @@ class _Transport implements Transport {
   void abonner(String sujet) {}
 
   @override
+  void desabonner(String sujet) {}
+
+  @override
   Future<void> fermer() async {}
 }
 

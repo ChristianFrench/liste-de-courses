@@ -1030,6 +1030,13 @@ class Stockage {
           {'t': r['tab'], 'k': r['cle'], 'h': r['hlc'], 'n': r['noeud'], 'v': r['valeurs']}
       ];
 
+  /// Objets dont [noeud] a fait la dernière version connue ici, sans leurs valeurs (comparaison avec le
+  /// sommaire gardé sur le serveur, 30/12/2026).
+  List<(String, String, String)> clesDe(String noeud) => [
+        for (final r in _db.select('SELECT tab, cle, hlc FROM synchro_objet WHERE noeud = ?', [noeud]))
+          (r['tab'] as String, r['cle'] as String, r['hlc'] as String)
+      ];
+
   /// Pour chaque appareil, sa modification la plus récente connue ici.
   Map<String, String> connus() => {
         for (final r in _db.select('SELECT noeud, max(hlc) AS h FROM synchro_objet GROUP BY noeud'))

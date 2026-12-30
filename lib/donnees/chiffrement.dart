@@ -96,6 +96,9 @@ class TransportChiffre implements Transport {
   void abonner(String sujet) => dessous.abonner(_versReel(sujet));
 
   @override
+  void desabonner(String sujet) => dessous.desabonner(_versReel(sujet));
+
+  @override
   bool get connecte => dessous.connecte;
 
   @override

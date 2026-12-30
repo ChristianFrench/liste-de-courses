@@ -163,6 +163,9 @@ void main() {
     expect(pleins.every((v) => v.$2.startsWith('chf:') && !v.$1.contains(s.code!)), isTrue, reason: 'tout est chiffré, le code n\'apparaît pas');
     notice('Chiffrement', '${pleins.length} messages retenus, tous chiffrés');
     await espion.fermer();
+    // 30/12/2026 : ce que l'application a fait passer par le serveur.
+    notice('Messages envoyés par A', s.resumeCompteurs(s.envoisParGenre));
+    notice('Messages reçus par A', s.resumeCompteurs(s.receptionsParGenre));
     await s.arreterPartage();
   }, timeout: const Timeout(Duration(minutes: 4)));
 
@@ -190,6 +193,7 @@ void main() {
     final ta = TransportChiffre(TransportMqtt(serveur), code);
     ta.messages.listen((m) {
       if (m.$1.contains('/etat/') || m.$2.isEmpty) return;
+      if (!m.$2.startsWith('{')) return; // message d'un autre foyer (serveur d'essai local), non déchiffré
       final j = jsonDecode(m.$2) as Map;
       if (j['de'] == 'NOEUDA') return;
       if (m.$1 == '$base/bonjour') {
@@ -229,6 +233,72 @@ void main() {
     await attendre(() => etat.liste(partie['id'] as String) == null, secondes: 30);
     notice('Suppression reçue par l\'application', '${DateTime.now().difference(t1).inMilliseconds} ms');
     await ta.fermer();
+    await s.arreterPartage();
+  }, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('30/12/2026 : à l\'ouverture, seules les parts de l\'état qui ont changé sont reçues (sommaire)', () async {
+    final dossier = Directory.systemTemp.createTempSync('synchro3');
+    final etat = Etat.instance;
+    final s = Synchro.instance;
+    final env = Platform.environment;
+    final serveur = env['MQTT_HOTE'] == null
+        ? const ServeurMqtt(hote: 'broker.hivemq.com', utilisateur: '', motDePasse: '')
+        : ServeurMqtt(
+            hote: env['MQTT_HOTE']!,
+            port: int.parse(env['MQTT_PORT'] ?? '1883'),
+            tls: env['MQTT_TLS'] == '1',
+            utilisateur: env['MQTT_UTILISATEUR'] ?? '',
+            motDePasse: env['MQTT_MDP'] ?? '');
+    // Appareil A, fermé : il n'a laissé sur le serveur que sa présence, son état en parts et son sommaire.
+    // Il ne répond à aucun « bonjour ».
+    final a = Stockage.ouvrir('${dossier.path}/a.db');
+    final demo = jsonDecode(File('assets/donnees_maquette.json').readAsStringSync()) as Map<String, dynamic>;
+    a.ecrire(demo);
+    a.horloge = Horloge('NOEUDA');
+    a.toutJournaliser(a.lire());
+    final code = 'SOMM${DateTime.now().millisecondsSinceEpoch % 100000}'.padRight(10, 'Y');
+    final base = 'ldc/$code';
+    final ta = TransportChiffre(TransportMqtt(serveur), code);
+    final pret = Completer<void>();
+    ta.etats.listen((e) {
+      if (e == 'connecte' && !pret.isCompleted) pret.complete();
+    });
+    await ta.connecter(identifiant: 'ldc-essai-SA-$code', sujetTestament: '$base/presence/NOEUDA', testament: '{}', abonnement: '$base/rien');
+    await pret.future.timeout(const Duration(seconds: 30));
+    final parPart = <int, List<Map<String, Object?>>>{};
+    final sommaire = <String, List<Object>>{};
+    for (final o in a.objetsDe('NOEUDA', '')) {
+      final p = Synchro.partDe(o['t'] as String, o['k'] as String);
+      (parPart[p] ??= []).add(o);
+      sommaire['$p'] = [o['h'] as String, (sommaire['$p']?[1] as int? ?? 0) + 1];
+    }
+    ta.publier('$base/presence/NOEUDA',
+        jsonEncode({'de': 'NOEUDA', 'nom': 'A · essai', 'enLigne': false, 'heure': DateTime.now().millisecondsSinceEpoch}),
+        retenu: true);
+    for (final e in parPart.entries) {
+      ta.publier('$base/etat/NOEUDA/${e.key}', CatalogueCommun.emballer({'de': 'NOEUDA', 'objets': e.value}), retenu: true);
+    }
+    ta.publier('$base/sommaire/NOEUDA', jsonEncode({'de': 'NOEUDA', 'parts': sommaire}), retenu: true);
+    await ta.fermer();
+
+    int etatsRecus() => s.receptionsParGenre['etat']?.$1 ?? 0;
+    final avant = etatsRecus();
+    final t0 = DateTime.now();
+    await s.rejoindre(code, '');
+    await attendre(() => etat.produits.length == (demo['produits'] as List).length && etat.listes.isNotEmpty, secondes: 60);
+    final recus = etatsRecus() - avant;
+    notice('Rejoint par le sommaire', '${DateTime.now().difference(t0).inMilliseconds} ms : $recus parts reçues sur ${parPart.length}, '
+        '${etat.produits.length} produits');
+    expect(recus, parPart.length, reason: 'chaque part une fois');
+
+    // Fermeture puis réouverture : rien n'a changé, aucune part n'est reçue.
+    await s.deconnecterPourEssai();
+    final avant2 = etatsRecus();
+    await s.reprendreAvecCode(code);
+    await attendre(() => s.etatReseau == 'connecte', secondes: 30);
+    await Future<void>.delayed(const Duration(seconds: 5));
+    notice('Réouverture', '${etatsRecus() - avant2} parts reçues ; reçus : ${s.resumeCompteurs(s.receptionsParGenre)}');
+    expect(etatsRecus() - avant2, 0, reason: 'rien de nouveau : l\'état n\'est pas reçu une seconde fois');
     await s.arreterPartage();
   }, timeout: const Timeout(Duration(minutes: 4)));
 }

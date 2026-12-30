@@ -108,6 +108,9 @@ abstract class Transport {
 
   /// Un abonnement de plus, sur une liaison déjà ouverte (images des recettes, 20/11/2026).
   void abonner(String sujet);
+
+  /// Fin d'un abonnement (30/12/2026 : paquets de l'état gardé sur le serveur, reçus seulement au besoin).
+  void desabonner(String sujet);
   Future<void> fermer();
 }
 
@@ -476,9 +479,9 @@ class Synchro extends ChangeNotifier {
   Future<void> regenererCode() async {
     Sauvegarde.instance.jalon('Code du foyer changé');
     if (!actif) return;
-    _transport?.publier('$_sujet/ferme', jsonEncode({'de': noeud, 'heure': DateTime.now().millisecondsSinceEpoch}),
+    _envoyerSi('$_sujet/ferme', jsonEncode({'de': noeud, 'heure': DateTime.now().millisecondsSinceEpoch}),
         retenu: true);
-    _transport?.publier('$_sujet/presence/$noeud', '', retenu: true);
+    _envoyerSi('$_sujet/presence/$noeud', '', retenu: true);
     await _deconnecter(presence: false);
     appareils.clear();
     _definir('code', _tirer(10));
@@ -502,7 +505,7 @@ class Synchro extends ChangeNotifier {
   /// Le partage s'arrête sans que cet appareil l'ait demandé ; ses données restent.
   Future<void> _suspendre(String raison) async {
     if (!actif) return;
-    _transport?.publier('$_sujet/presence/$noeud', '', retenu: true);
+    _envoyerSi('$_sujet/presence/$noeud', '', retenu: true);
     await _deconnecter(presence: false);
     _base?.effacerReglage('synchro_code');
     _definir('suspendu', raison);
@@ -543,13 +546,13 @@ class Synchro extends ChangeNotifier {
   /// Repartir d'un foyer neuf : le nom du foyer est libéré dans l'annuaire (il pourra être repris), puis le partage s'arrête.
   Future<void> libererNomEtArreter() async {
     final cle = _cleNom(_etat.foyerNom);
-    if (cle.replaceAll('-', '').isNotEmpty) _transport?.publier('ldc/annuaire/$cle', '', retenu: true);
+    if (cle.replaceAll('-', '').isNotEmpty) _envoyerSi('ldc/annuaire/$cle', '', retenu: true);
     await arreterPartage();
   }
 
   Future<void> arreterPartage() async {
     // La présence gardée par le serveur est effacée : les autres ne voient plus cet appareil.
-    _transport?.publier('$_sujet/presence/$noeud', '', retenu: true);
+    _envoyerSi('$_sujet/presence/$noeud', '', retenu: true);
     await _deconnecter(presence: false);
     _base?.effacerReglage('synchro_code');
     _base?.effacerReglage('synchro_role');
@@ -561,7 +564,7 @@ class Synchro extends ChangeNotifier {
 
   /// Retire de la liste un appareil hors ligne (il a quitté le partage ou rejoint sous un autre nom).
   void oublier(String id) {
-    _transport?.publier('$_sujet/presence/$id', '', retenu: true);
+    _envoyerSi('$_sujet/presence/$id', '', retenu: true);
     appareils.remove(id);
     notifyListeners();
   }
@@ -667,7 +670,7 @@ class Synchro extends ChangeNotifier {
           // Android : abonnement aux notifications du foyer par Firebase (code ou personne ont pu changer).
           unawaited(NotificationsTelephone.instance.mettreAJour());
           if (_annuaire case final cle?) {
-            t.publier('ldc/annuaire/$cle', jsonEncode({'cree': DateTime.now().millisecondsSinceEpoch}), retenu: true);
+            _envoyer(t, 'ldc/annuaire/$cle', jsonEncode({'cree': DateTime.now().millisecondsSinceEpoch}), retenu: true);
             _annuaire = null;
           }
           if (_reglage('anciens_effaces') != '$code/$noeud') {
@@ -680,8 +683,23 @@ class Synchro extends ChangeNotifier {
           _controler();
           _controle?.cancel();
           _controle = Timer.periodic(const Duration(seconds: 30), (_) => _controler());
+          // « bonjour » et « ferme » (un seul niveau) ; l'ancien abonnement à tout le foyer (versions d'avant le
+          // 30/12/2026) est retiré de la session gardée par le serveur.
+          t.abonner('$_sujet/+');
+          t.abonner('$_sujet/pour/$noeud/+'); // réponses à mon « bonjour », à moi seul
+          if (_reglage('abonnement') != '$code/$noeud/2') {
+            t.desabonner('$_sujet/#');
+            _definir('abonnement', '$code/$noeud/2');
+          }
+          _sommaires.clear();
+          _partsRecuesLues = null; // code ou appareil ont pu changer
+          _attendus.clear();
+          for (final d in _etatsDemandes.values) {
+            d.cancel();
+          }
+          _etatsDemandes.clear();
           _sansPanne('l\'annonce aux autres appareils', _annoncer);
-          if (_reglage('etat_publie') != _marqueEtat || _partsASalir.isNotEmpty) {
+          if (_reglage('etat_publie') != _marqueEtat || _partsASalir.isNotEmpty || _reglage('sommaire_publie') != _marqueEtat) {
             _etatDiffere ??= Timer(const Duration(seconds: 5), _publierEtat);
           }
         } else if (e == 'deconnecte') {
@@ -698,7 +716,9 @@ class Synchro extends ChangeNotifier {
       identifiant: 'ldc-$noeud',
       sujetTestament: '$_sujet/presence/$noeud',
       testament: jsonEncode(_presence(false)),
-      abonnement: '$_sujet/#',
+      // 30/12/2026 : présences, modifications, contrôles et sommaires (ldc/<code>/<genre>/<appareil>) ; pas
+      // l'état gardé sur le serveur (ldc/<code>/etat/<appareil>/<part>), demandé paquet par paquet au besoin.
+      abonnement: '$_sujet/+/+',
     );
   }
 
@@ -714,7 +734,7 @@ class Synchro extends ChangeNotifier {
     _etatDiffere?.cancel();
     _etatDiffere = null;
     liaisonOk = false;
-    if (presence && t != null && t.connecte) t.publier('$_sujet/presence/$noeud', jsonEncode(_presence(false)), retenu: true);
+    if (presence && t != null && t.connecte) _envoyer(t, '$_sujet/presence/$noeud', jsonEncode(_presence(false)), retenu: true);
     for (final a in _abonnements) {
       await a.cancel();
     }
@@ -765,7 +785,7 @@ class Synchro extends ChangeNotifier {
       return;
     }
     _envoiControle = DateTime.now().millisecondsSinceEpoch;
-    t.publier('$_sujet/controle/$noeud', jsonEncode({'de': noeud, 't': _envoiControle}));
+    _envoyer(t, '$_sujet/controle/$noeud', jsonEncode({'de': noeud, 't': _envoiControle}));
     _delaiControle?.cancel();
     _delaiControle = Timer(const Duration(seconds: 10), () {
       if (liaisonOk || !_controleNote) _noter('Contrôle sans retour après 10 s (messages reçus depuis le lancement : $_messagesRecus)', erreur: true);
@@ -803,15 +823,69 @@ class Synchro extends ChangeNotifier {
     final t = _transport, base = _base;
     if (t == null || base == null) return;
     _presenceAnnoncee = '${_etat.moi.id}|$nomAppareil';
-    t.publier('$_sujet/presence/$noeud', jsonEncode(_presence(true)), retenu: true);
-    _bonjour();
+    _envoyer(t, '$_sujet/presence/$noeud', jsonEncode(_presence(true)), retenu: true);
     envoyerModifs();
+    // 30/12/2026 : le « bonjour » part une fois reçu l'état gardé sur le serveur : les autres n'envoient
+    // alors que ce qui n'y est pas encore (au lieu de tout le foyer, une fois par appareil en ligne).
+    _attenteBonjour?.cancel();
+    _debutAttenteBonjour = DateTime.now();
+    _attenteBonjour = Timer(const Duration(milliseconds: 1500), _bonjourApresEtat);
+    Timer(const Duration(milliseconds: 1200), _etatsSansSommaire);
+  }
+
+  Timer? _attenteBonjour;
+  DateTime? _debutAttenteBonjour;
+
+  void _bonjourApresEtat() {
+    final pret = _etatsDemandes.isEmpty && _recus.isEmpty && _receptionDifferee == null;
+    if (!pret && DateTime.now().difference(_debutAttenteBonjour ?? DateTime.now()) < const Duration(seconds: 30)) {
+      _attenteBonjour = Timer(const Duration(milliseconds: 500), _bonjourApresEtat);
+      return;
+    }
+    _attenteBonjour = null;
+    if (_transport?.connecte ?? false) _bonjour();
   }
 
   /// « Voici, pour chaque appareil, la modification la plus récente que je connais. »
   void _bonjour() {
     final connus = _base!.connus()..remove(noeud);
-    _transport?.publier('$_sujet/bonjour', jsonEncode({'de': noeud, 'nom': nomAppareil, 'connus': connus}));
+    _envoyerSi('$_sujet/bonjour', jsonEncode({'de': noeud, 'nom': nomAppareil, 'connus': connus, 'v': 2}));
+  }
+
+  // ------------------------------------------------------------ Compteurs des messages (30/12/2026)
+
+  /// Messages et octets échangés depuis le lancement, par genre de message (Dépannage).
+  final envoisParGenre = <String, (int, int)>{}, receptionsParGenre = <String, (int, int)>{};
+
+  void _compter(Map<String, (int, int)> compteurs, String sujet, int octets) {
+    final reste = sujet.startsWith('$_sujet/') ? sujet.substring(_sujet.length + 1) : sujet;
+    final genre = reste.split('/').first;
+    final (n, o) = compteurs[genre] ?? (0, 0);
+    compteurs[genre] = (n + 1, o + octets);
+  }
+
+  static const _genres = {
+    'modifs': 'modifications', 'etat': 'état gardé', 'sommaire': 'sommaires', 'presence': 'présences',
+    'controle': 'contrôles', 'bonjour': 'bonjours',
+  };
+
+  /// « 12 modifications (34 Ko), 3 état gardé (210 Ko)… »
+  String resumeCompteurs(Map<String, (int, int)> compteurs) {
+    if (compteurs.isEmpty) return 'aucun';
+    final l = compteurs.entries.toList()..sort((a, b) => b.value.$2.compareTo(a.value.$2));
+    String ko(int o) => o < 1024 ? '$o o' : '${(o / 1024).round()} Ko';
+    final total = l.fold(0, (a, e) => a + e.value.$2), nb = l.fold(0, (a, e) => a + e.value.$1);
+    return '$nb messages, ${ko(total)} : ${[for (final e in l) '${e.value.$1} ${_genres[e.key] ?? e.key} (${ko(e.value.$2)})'].join(', ')}';
+  }
+
+  void _envoyer(Transport t, String sujet, String contenu, {bool retenu = false}) {
+    _compter(envoisParGenre, sujet, contenu.length);
+    t.publier(sujet, contenu, retenu: retenu);
+  }
+
+  void _envoyerSi(String sujet, String contenu, {bool retenu = false}) {
+    final t = _transport;
+    if (t != null) _envoyer(t, sujet, contenu, retenu: retenu);
   }
 
   // ------------------------------------------------------------ Envoi
@@ -830,7 +904,7 @@ class Synchro extends ChangeNotifier {
     final qui = '${_etat.moi.id}|$nomAppareil';
     if (qui != _presenceAnnoncee) {
       _presenceAnnoncee = qui;
-      t.publier('$_sujet/presence/$noeud', jsonEncode(_presence(true)), retenu: true);
+      _envoyer(t, '$_sujet/presence/$noeud', jsonEncode(_presence(true)), retenu: true);
     }
     if (_envoiEnCours) {
       _envoiARefaire = true;
@@ -850,7 +924,9 @@ class Synchro extends ChangeNotifier {
     }
   }
 
-  void _publier(List<Map<String, Object?>> objets, {String? pour}) {
+  /// [direct] : réponse à un « bonjour » d'une version qui écoute ldc/<code>/pour/<appareil>/+ (30/12/2026) ;
+  /// les autres appareils ne la reçoivent pas.
+  void _publier(List<Map<String, Object?>> objets, {String? pour, bool direct = false}) {
     final t = _transport;
     if (t == null) return;
     if (pour == null) {
@@ -861,7 +937,8 @@ class Synchro extends ChangeNotifier {
     }
     for (var i = 0; i < objets.length; i += tailleLot) {
       final lot = objets.sublist(i, min(i + tailleLot, objets.length));
-      t.publier('$_sujet/modifs/$noeud', jsonEncode({'de': noeud, 'pour': pour, 'objets': lot}));
+      _envoyer(t, direct && pour != null ? '$_sujet/pour/$pour/$noeud' : '$_sujet/modifs/$noeud',
+          jsonEncode({'de': noeud, 'pour': pour, 'objets': lot}));
       envoyes += lot.length;
     }
     if (objets.isNotEmpty) _marquerEchange();
@@ -905,13 +982,17 @@ class Synchro extends ChangeNotifier {
     final tout = _reglage('etat_publie') != marque;
     final parts = tout ? List.generate(nbParts, (i) => i) : (_partsASalir.toList()..sort());
     _partsASalir.clear();
-    if (parts.isEmpty) return;
+    if (parts.isEmpty && _reglage('sommaire_publie') == marque) return;
     _etatEnCours = true;
     try {
       final parPart = <int, List<Map<String, Object?>>>{};
+      final sommaire = <String, List<Object>>{};
       for (final o in base.objetsDe(noeud, '')) {
         final p = partDe(o['t'] as String, o['k'] as String);
         if (parts.contains(p)) (parPart[p] ??= []).add(o);
+        final s = sommaire['$p'];
+        // Objets rangés par horloge : le dernier vu est le plus récent de la part.
+        sommaire['$p'] = [o['h'] as String, (s == null ? 0 : s[1] as int) + 1];
       }
       var octets = 0;
       for (final (i, p) in parts.indexed) {
@@ -922,9 +1003,17 @@ class Synchro extends ChangeNotifier {
         final objets = parPart[p];
         final contenu = objets == null ? '' : CatalogueCommun.emballer({'de': noeud, 'objets': objets});
         octets += contenu.length;
-        t.publier('$_sujet/etat/$noeud/$p', contenu, retenu: true);
+        _envoyer(t, '$_sujet/etat/$noeud/$p', contenu, retenu: true);
         await Future<void>.delayed(const Duration(milliseconds: 150)); // sans engorger le navigateur
       }
+      if (!identical(_transport, t) || !t.connecte) {
+        _partsASalir.addAll(parts);
+        return;
+      }
+      // 30/12/2026 : le sommaire (pour chaque part, l'objet le plus récent et leur nombre), petit et gardé
+      // sur le serveur : un appareil qui s'ouvre ne demande que les parts qui ont changé pour lui.
+      _envoyer(t, '$_sujet/sommaire/$noeud', jsonEncode({'de': noeud, 'parts': sommaire}), retenu: true);
+      _definir('sommaire_publie', marque);
       if (tout) {
         _definir('etat_publie', marque);
         _noter('État complet gardé sur le serveur : ${parPart.values.fold(0, (n, l) => n + l.length)} objets, '
@@ -941,12 +1030,123 @@ class Synchro extends ChangeNotifier {
   void _recevoirEtat(String sujet, String contenu) {
     final de = sujet.split('/')[3];
     _dernierEtatRecu = DateTime.now();
+    if (_etatsDemandes.containsKey(sujet)) {
+      final v = _attendus.remove(sujet);
+      _finDemande(sujet);
+      if (v != null) {
+        (_partsRecues[de] ??= {})[sujet.split('/').last] = v;
+        _partsRecuesChangees = true;
+      }
+    } else {
+      // Tout l'état d'un appareil sans sommaire : fin de la demande après 4 s sans nouvelle part.
+      final tous = '$_sujet/etat/$de/+';
+      if (_etatsDemandes.containsKey(tous)) {
+        _etatsDemandes[tous]!.cancel();
+        _etatsDemandes[tous] = Timer(const Duration(seconds: 4), () => _finDemande(tous));
+      }
+    }
     if (contenu.isEmpty || de == noeud) return;
     final m = CatalogueCommun.deballer(contenu);
     final objets = [for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)];
     noterRafale(objets: objets);
     _recus.addAll(objets);
-    _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
+    _planifierIntegration(rattrapage: true);
+  }
+
+  /// Parts de l'état gardé sur le serveur demandées (abonnement le temps de les recevoir), avec leur délai.
+  final _etatsDemandes = <String, Timer>{};
+
+  /// Appareils dont le sommaire est arrivé depuis la connexion.
+  final _sommaires = <String>{};
+
+  void _demanderEtat(String sujet, {Duration delai = const Duration(seconds: 30)}) {
+    final t = _transport;
+    if (t == null || !t.connecte || _etatsDemandes.containsKey(sujet)) return;
+    _etatsDemandes[sujet] = Timer(delai, () => _finDemande(sujet));
+    t.abonner(sujet);
+  }
+
+  void _finDemande(String sujet) {
+    _etatsDemandes.remove(sujet)?.cancel();
+    _attendus.remove(sujet);
+    _transport?.desabonner(sujet);
+  }
+
+  /// Pour chaque appareil, la version de chacune de ses parts déjà reçue ici (« objet le plus récent|nombre »,
+  /// comme dans son sommaire). Gardé dans les réglages, pour ce code et cet appareil.
+  Map<String, Map<String, String>>? _partsRecuesLues;
+  Map<String, Map<String, String>> get _partsRecues => _partsRecuesLues ??= () {
+        try {
+          final m = jsonDecode(_reglage('parts_recues') ?? '{}') as Map<String, dynamic>;
+          if (m['_'] != '$code/$noeud') return <String, Map<String, String>>{};
+          return {
+            for (final e in m.entries)
+              if (e.key != '_') e.key: Map<String, String>.from(e.value as Map)
+          };
+        } catch (_) {
+          return <String, Map<String, String>>{};
+        }
+      }();
+  bool _partsRecuesChangees = false;
+  final _attendus = <String, String>{};
+
+  void _garderPartsRecues() {
+    if (!_partsRecuesChangees) return;
+    _partsRecuesChangees = false;
+    _definir('parts_recues', jsonEncode({'_': '$code/$noeud', ..._partsRecues}));
+  }
+
+  /// Sommaire d'un autre appareil : seules les parts de son état qui ont changé depuis leur dernière réception
+  /// ici sont demandées. La comparaison se fait avec ce qui a été reçu, pas avec la base : un objet modifié
+  /// depuis ici ne fait pas redemander sa part à chaque ouverture.
+  void _recevoirSommaire(String de, Map<String, dynamic> m) {
+    if (_base == null || de == noeud) return;
+    _sommaires.add(de);
+    final parts = Map<String, dynamic>.from(m['parts'] as Map? ?? {});
+    final recues = _partsRecues[de] ?? const {};
+    final manque = <String, String>{};
+    for (final e in parts.entries) {
+      final v = e.value as List;
+      final version = '${v[0]}|${v[1]}';
+      if (recues[e.key] != version) manque['$_sujet/etat/$de/${e.key}'] = version;
+    }
+    if (manque.isEmpty) return;
+    _noter('${appareils[de]?.nom ?? de} : ${manque.length} part${manque.length > 1 ? 's' : ''} de son état à recevoir '
+        '(sur ${parts.length})');
+    for (final e in manque.entries) {
+      if (_etatsDemandes.containsKey(e.key)) continue;
+      _attendus[e.key] = e.value;
+      _demanderEtat(e.key);
+    }
+  }
+
+  /// Appareils encore dans une version sans sommaire : tout leur état est demandé, une fois.
+  void _etatsSansSommaire() {
+    for (final a in appareils.values) {
+      if (!_sommaires.contains(a.id)) {
+        _demanderEtat('$_sujet/etat/${a.id}/+', delai: const Duration(seconds: 15));
+      }
+    }
+  }
+
+  /// 30/12/2026 : beaucoup d'objets à la suite (rattrapage) : une seule intégration et un seul rechargement
+  /// de l'écran, après 0,8 s de calme (au plus 5 s après le premier objet), au lieu d'un toutes les 400 ms.
+  DateTime? _premierEnAttente;
+
+  void _planifierIntegration({bool rattrapage = false}) {
+    final premier = _premierEnAttente ??= DateTime.now();
+    // Une modification faite en direct sur un autre appareil est intégrée tout de suite (400 ms).
+    final enNombre = rattrapage && (_recus.length >= seuilRafale || _etatsDemandes.isNotEmpty);
+    if (!enNombre) {
+      _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
+      return;
+    }
+    if (DateTime.now().difference(premier) >= const Duration(seconds: 5)) {
+      _receptionDifferee ??= Timer(Duration.zero, _integrer);
+      return;
+    }
+    _receptionDifferee?.cancel();
+    _receptionDifferee = Timer(const Duration(milliseconds: 800), _integrer);
   }
 
   // ------------------------------------------------------------ Réception en nombre (10/12/2026)
@@ -979,7 +1179,8 @@ class Synchro extends ChangeNotifier {
   DateTime? _debutRafale;
   Timer? _finRafale;
 
-  /// Vrai pendant une réception en nombre : la fenêtre « Synchronisation du foyer » est affichée.
+  /// Vrai pendant une réception en nombre : une fine barre « Synchronisation » est affichée (non bloquante
+  /// depuis le 30/12/2026 : la réception est intégrée en une seule fois, à la fin).
   bool get receptionEnNombre {
     final d = _debutRafale;
     return d != null &&
@@ -1049,10 +1250,20 @@ class Synchro extends ChangeNotifier {
 
   void _recevoir(String sujet, String contenu) {
     _messagesRecus++;
+    _compter(receptionsParGenre, sujet, contenu.length);
     if (!sujet.startsWith('$_sujet/')) return;
     final type = sujet.substring(_sujet.length + 1).split('/').first;
     if (type == 'etat') {
       _recevoirEtat(sujet, contenu);
+      return;
+    }
+    if (type == 'sommaire') {
+      if (contenu.isEmpty) return;
+      try {
+        _recevoirSommaire(sujet.split('/').last, jsonDecode(contenu) as Map<String, dynamic>);
+      } catch (e) {
+        _etat.noter('Sommaire illisible reçu sur $sujet : $e');
+      }
       return;
     }
     if (contenu.isEmpty) {
@@ -1087,7 +1298,7 @@ class Synchro extends ChangeNotifier {
     if (de == null || de == noeud) return;
     final a = appareils[de] ??= Appareil(de);
     a.nom = m['nom'] as String? ?? a.nom;
-    switch (type) {
+    switch (type == 'pour' ? 'modifs' : type) {
       case 'presence':
         final avant = a.enLigne;
         a.enLigne = m['enLigne'] == true;
@@ -1119,32 +1330,38 @@ class Synchro extends ChangeNotifier {
         // autres) n'est pas un historique remonté (13/12/2026, fenêtre « 28 modifications » à tort).
         if (pour == noeud) noterRafale(recus: (m['objets'] as List).length, objets: m['objets'] as List);
         _recus.addAll([for (final o in m['objets'] as List) Map<String, dynamic>.from(o as Map)]);
-        _receptionDifferee ??= Timer(const Duration(milliseconds: 400), _integrer);
+        _planifierIntegration(rattrapage: pour == noeud);
     }
   }
 
-  /// Un appareil arrive : il reçoit tout ce qu'il ne connaît pas encore, de tous les appareils.
+  /// Un appareil arrive : il reçoit ce qu'il ne connaît pas encore. 30/12/2026 : chaque appareil en ligne
+  /// n'envoie que ce dont il est l'auteur (avant, chacun renvoyait tout le foyer) ; ce que les appareils hors
+  /// ligne ont fait est envoyé par un seul, celui au plus petit identifiant parmi ceux en ligne.
   void _repondre(Map<String, dynamic> m, Appareil a) {
     final base = _base;
     if (base == null) return;
     final connus = Map<String, dynamic>.from(m['connus'] as Map? ?? {});
+    final enLigne = {noeud, for (final x in appareils.values) if (x.enLigne && x.id != a.id) x.id};
+    final elu = (enLigne.toList()..sort()).first == noeud;
     final objets = [
       for (final n in base.connus().keys)
-        if (n != a.id) ...base.objetsDe(n, connus[n] as String? ?? ''),
+        if (n != a.id && (n == noeud || (elu && !enLigne.contains(n)))) ...base.objetsDe(n, connus[n] as String? ?? ''),
     ];
     if (objets.isEmpty) return;
     _noter('${a.nom} se connecte : ${objets.length} objets à lui envoyer');
-    _publier(objets, pour: a.id);
+    _publier(objets, pour: a.id, direct: m['v'] == 2);
   }
 
   void _integrer() {
     _receptionDifferee = null;
+    _premierEnAttente = null;
     final lot = List.of(_recus);
     _recus.clear();
     if (lot.isEmpty) return;
     try {
       final chrono = Stopwatch()..start();
       final n = _etat.integrerDistant(lot);
+      _garderPartsRecues(); // après l'intégration : une part notée reçue est bien dans la base
       if (_debutRafale != null) {
         _integrationRafale += chrono.elapsed;
         _lotsRafale++;
@@ -1309,6 +1526,12 @@ class TransportMqtt implements Transport {
   @override
   void abonner(String sujet) {
     if (connecte) _client!.subscribe(sujet, MqttQos.atLeastOnce);
+  }
+
+  @override
+  void desabonner(String sujet) {
+    // Aussi un abonnement inconnu de ce client : celui d'une version précédente, gardé par la session persistante.
+    if (connecte) _client!.unsubscribeMulti([MultiUnsubscription(sujet, MqttQos.atLeastOnce)]);
   }
 
   @override

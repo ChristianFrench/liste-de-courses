@@ -212,6 +212,9 @@ class _AttenteImagesState extends State<AttenteImages> {
 class VoileSynchronisation extends StatelessWidget {
   const VoileSynchronisation({super.key});
 
+  // 30/12/2026 (Aristide : « Est-ce nécessaire de bloquer l'IHM ? ») : plus de fenêtre bloquante. Une fine barre
+  // en haut de l'écran et le genre des données reçues, sans empêcher de travailler : la réception est intégrée
+  // en une fois, à la fin, sans état provisoire visible.
   @override
   Widget build(BuildContext context) {
     final s = Synchro.instance;
@@ -219,17 +222,27 @@ class VoileSynchronisation extends StatelessWidget {
       listenable: s,
       builder: (context, _) {
         if (!s.receptionEnNombre) return const SizedBox.shrink();
-        // 18/12/2026 (Aristide) : plus de nombre de modifications, le genre des données reçues.
         final genres = [for (final g in Synchro.genresDonnees) if (s.rafaleDonnees.contains(g)) g];
-        return Positioned.fill(
-          child: AbsorbPointer(
-            child: Material(
-              color: const Color(0x55000000),
-              child: FenetreOuverture(
-                titre: 'Synchronisation en cours',
-                texte: genres.isEmpty ? 'Patientez quelques instants.' : '${genres.join(', ')}\nPatientez quelques instants.',
-                valeur: null,
-              ),
+        return Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: SafeArea(
+              bottom: false,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const LinearProgressIndicator(minHeight: 3),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xCC000000), borderRadius: BorderRadius.circular(10)),
+                    child: Text(genres.isEmpty ? 'Synchronisation…' : 'Synchronisation : ${genres.join(', ')}',
+                        style: const TextStyle(color: Colors.white, fontSize: 12, decoration: TextDecoration.none)),
+                  ),
+                ),
+              ]),
             ),
           ),
         );

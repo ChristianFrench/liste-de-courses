@@ -183,6 +183,9 @@ class EcranPartage extends StatelessWidget {
       Text('${s.envoyes} modifications envoyées, ${s.recus} reçues depuis le lancement'
           '${s.enAttente > 0 ? ' · ${s.enAttente} en attente d\'intégration' : ''}',
           style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+      // 30/12/2026 : ce que la synchronisation fait passer par le serveur, par genre de message.
+      Text('Envoyés : ${s.resumeCompteurs(s.envoisParGenre)}', style: Charte.texte(13, couleur: Charte.texteSecondaire)),
+      Text('Reçus : ${s.resumeCompteurs(s.receptionsParGenre)}', style: Charte.texte(13, couleur: Charte.texteSecondaire)),
       const SizedBox(height: 10),
       Bouton(
         texte: 'Tout renvoyer',

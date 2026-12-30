@@ -35,7 +35,7 @@ derniers messages, et ne sait rien lire, car tout est chiffré par foyer.
 | `lib/donnees/modele/entites.dart` | objets du foyer : Magasin, Rayon, Secteur, Produit, Liste, LigneListe, Course… |
 | `lib/donnees/modele/etat_*.dart` | méthodes de `Etat` par domaine (extensions) : chargement, listes, courses, catalogue, corbeille, foyer, catalogue commun, marques |
 | `lib/donnees/stockage.dart` + `schema_v2.dart` | base SQLite (schéma : `documents/schema-v2.sql`) et journal d’échange ; rang des lignes de liste stable (`ordresStables`, `LigneListe.ordre`) : une suppression ne renvoie pas les lignes suivantes (13/12/2026) |
-| `lib/donnees/synchro.dart` | partage MQTT, horloge hybride, présence des appareils ; réception en nombre (rattrapage seulement : réponse à « bonjour » ou état gardé, pas les modifications en direct ; ≥ `seuilRafale` objets, fin après 2 s de calme, 90 s au plus) → `receptionEnNombre`, fenêtre bloquante `VoileSynchronisation` (ecrans/ouverture.dart) posée dans le `builder` de main.dart (10/12/2026) ; 18/12/2026 : « Synchronisation en cours » + 4 catégories reçues (Catalogue, Magasins, Listes, Foyer : `rafaleDonnees`, `genreDonnees`), sans nombres ; au journal à la fin de la rafale : durée totale, réception, intégration (lots), nombres par catégorie et par table |
+| `lib/donnees/synchro.dart` | partage MQTT, horloge hybride, présence des appareils ; réception en nombre (rattrapage seulement : réponse à « bonjour » ou état gardé, pas les modifications en direct ; ≥ `seuilRafale` objets, fin après 2 s de calme, 90 s au plus) → `receptionEnNombre`, barre `VoileSynchronisation` (ecrans/ouverture.dart, non bloquante depuis le 30/12/2026, avant fenêtre bloquante) posée dans le `builder` de main.dart (10/12/2026) ; 18/12/2026 : « Synchronisation en cours » + 4 catégories reçues (Catalogue, Magasins, Listes, Foyer : `rafaleDonnees`, `genreDonnees`), sans nombres ; au journal à la fin de la rafale : durée totale, réception, intégration (lots), nombres par catégorie et par table |
 | `lib/donnees/chiffrement.dart` | chiffrement AES-GCM par foyer |
 | `lib/donnees/catalogue_commun.dart`, `signature.dart`, `moderation.dart` | catalogue commun à tous les foyers : publication, signature, filtrage des apports |
 | `lib/donnees/reparation.dart` | réparations au démarrage (emplacements perdus, homonymes) |
@@ -105,7 +105,25 @@ Contraintes du découpage en extensions (Dart) :
    (« le plus récent l'emporte »). Un objet refusé par la base (son secteur pas encore arrivé) attend dans
    `synchro_attente` et est réessayé.
 5. `Etat.integrerDistant` relit, puis `corrigerHomonymes` remet chaque produit homonyme dans son secteur.
-6. À la connexion, `bonjour` dit ce que l'appareil connaît déjà ; les autres renvoient le reste.
+6. À la connexion (allégée le 30/12/2026) :
+   - abonnement à `ldc/<code>/+/+` (présences, modifs, contrôles, sommaires), `ldc/<code>/+` (bonjour, ferme)
+     et `ldc/<code>/pour/<moi>/+` (réponses à mon bonjour) ; **pas** à `etat/…` : l'ancien `ldc/<code>/#` est
+     retiré une fois de la session persistante (`desabonner`, réglage `synchro_abonnement`) ;
+   - chaque appareil garde en message retenu, à côté de ses 32 parts d'état, un petit **sommaire**
+     `ldc/<code>/sommaire/<appareil>` = `{de, parts: {p: [horloge max, nombre]}}` (JSON, publié après les parts) ;
+   - à la réception d'un sommaire, seules les parts dont la version diffère de celle **déjà reçue ici**
+     (réglage `synchro_parts_recues`, pour ce code et cet appareil ; jamais comparé à la base) sont demandées
+     par un abonnement le temps de les recevoir (`_demanderEtat` / `_finDemande`) ; un appareil sans sommaire
+     (version d'avant) : `etat/<appareil>/+`, fin après 4 s sans part (`_etatsSansSommaire`, 1,2 s après la connexion) ;
+   - le `bonjour` (`v: 2`) part ensuite (`_bonjourApresEtat`, 1,5 s puis quand plus rien n'attend, 30 s au plus) ;
+     chaque appareil en ligne ne répond qu'avec **ses propres** objets (plus ceux des appareils hors ligne pour
+     un seul, l'élu au plus petit identifiant), sur `pour/<demandeur>/<moi>` (sur `modifs/` pour une version d'avant) ;
+   - rattrapage : une seule intégration et un seul rechargement après 0,8 s de calme (5 s au plus,
+     `_planifierIntegration`) ; les modifications en direct restent à 400 ms. Plus de fenêtre bloquante :
+     `VoileSynchronisation` est une fine barre non bloquante en haut de l'écran.
+   - Dépannage : messages et octets envoyés / reçus par genre (`envoisParGenre`, `receptionsParGenre`).
+   - Règle : `Etat` en mémoire et la base doivent rester d'accord entre deux tours de boucle (`ecrire` réécrit
+     tout l'état mémoire) : ne jamais intégrer « en tranches » sans recharger.
 
 ## 6. Le catalogue commun
 
