@@ -318,6 +318,12 @@ extension EtatMarques on Etat {
     modifie();
   }
 
+  /// Une touche de case ignorée pendant les courses (rafale, plusieurs doigts, appui bref sur une case faite).
+  void noterToucheIgnoree() {
+    touchesIgnorees++;
+    modifie();
+  }
+
   void choisirZoomListes(int palier) {
     zoomListes = palier.clamp(0, 2);
     modifie();

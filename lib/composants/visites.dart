@@ -74,7 +74,7 @@ const visites = <String, VisiteEcran>{
     EtapeAide(['Liste prête'], 'Liste prête', 'Elle peut alors être rangée par rayons pour le magasin.'),
   ]),
   Aides.enMagasin: VisiteEcran('Les courses en magasin', [
-    EtapeAide(['#corps'], 'La liste', 'Toucher la case : dans le chariot. Appuis rapprochés : manquant, puis pas besoin.'),
+    EtapeAide(['#corps'], 'La liste', 'Toucher la case : dans le chariot. Appuis rapprochés : manquant, puis pas besoin. Pour décocher : garder le doigt un instant.'),
     EtapeAide(['Terminer'], 'Terminer', 'Voir ce qui manque, puis ranger la course.'),
     EtapeAide(['Pause'], 'Pause', 'Interrompre sans rien perdre.'),
   ]),

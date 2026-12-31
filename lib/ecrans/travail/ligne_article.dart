@@ -23,12 +23,17 @@ class LigneArticle extends StatelessWidget {
     this.onPromo,
     this.onCase,
     this.onCaseLong,
+    this.onCaseMaintenue,
   });
   final LigneListe ligne;
 
   /// Courses (13/11/2026, Aristide) : seule la case réagit (toucher : cocher ; appui long : manquant, détail).
   final VoidCallback? onCase;
   final VoidCallback? onCaseLong;
+
+  /// 31/12/2026 (téléphone dans la poche) : si présent, un appui maintenu sur la case, puis relâché sans
+  /// bouger (avant 1,5 s), l'appelle ; maintenu plus longtemps, c'est [onCaseLong] (le détail).
+  final VoidCallback? onCaseMaintenue;
 
   /// Toucher la promotion (préparation : le volet « Promo ») ; sinon [onDetail].
   final VoidCallback? onPromo;
@@ -126,8 +131,11 @@ class LigneArticle extends StatelessWidget {
                 child: InkWell(
                   key: ValueKey('case-${produit.id}'),
                   onTap: onCase,
-                  onLongPress: onCaseLong,
-                  child: SizedBox(
+                  onLongPress: onCaseMaintenue == null ? onCaseLong : null,
+                  child: _Maintien(
+                    onMaintenue: onCaseMaintenue,
+                    onLongue: onCaseLong,
+                    child: SizedBox(
                     width: taille + 22,
                     height: hauteur,
                     child: Center(
@@ -146,6 +154,7 @@ class LigneArticle extends StatelessWidget {
                               ? _CasePasBesoin(taille)
                               : CaseACocher(coche: coche, taille: taille),
                     ),
+                  ),
                   ),
                 ),
               ),
@@ -298,4 +307,58 @@ class _CasePasBesoin extends StatelessWidget {
         ),
         child: Icone(Icons.remove, size: taille * 0.8, color: Charte.texteSecondaire),
       );
+}
+
+/// Appui maintenu sur la case des courses (31/12/2026) : retour vibrant à 0,5 s ; relâché sans avoir bougé
+/// (moins de 8 points) avant 1,5 s : [onMaintenue] ; toujours appuyé à 1,5 s : [onLongue]. Dans une poche, le
+/// contact glisse presque toujours : rien ne se passe.
+class _Maintien extends StatefulWidget {
+  const _Maintien({required this.child, this.onMaintenue, this.onLongue});
+  final Widget child;
+  final VoidCallback? onMaintenue, onLongue;
+
+  @override
+  State<_Maintien> createState() => _MaintienState();
+}
+
+class _MaintienState extends State<_Maintien> {
+  Timer? _long;
+  bool _valable = false;
+
+  @override
+  void dispose() {
+    _long?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onMaintenue == null) return widget.child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: (_) {
+        _valable = true;
+        HapticFeedback.selectionClick();
+        _long?.cancel();
+        _long = Timer(const Duration(milliseconds: 1000), () {
+          if (!_valable) return;
+          _valable = false;
+          widget.onLongue?.call();
+        });
+      },
+      onLongPressMoveUpdate: (d) {
+        if (d.offsetFromOrigin.distance > 8) _valable = false;
+      },
+      onLongPressEnd: (_) {
+        _long?.cancel();
+        if (_valable) widget.onMaintenue?.call();
+        _valable = false;
+      },
+      onLongPressCancel: () {
+        _long?.cancel();
+        _valable = false;
+      },
+      child: widget.child,
+    );
+  }
 }

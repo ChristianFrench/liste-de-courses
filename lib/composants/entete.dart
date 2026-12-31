@@ -594,8 +594,8 @@ class Aides {
       "#Vous pouvez\n"
       "fini|Toucher la case|L'article est dans le chariot.\n"
       "annuler|Appuis rapprochés|La case tourne : cochée, manquant (croix rouge), pas besoin (tiret gris), vide.\n"
-      "toucher|Après une pause|Un appui coche une case vide, ou la remet à vide.\n"
-      "voir|Appui long|Le détail, avec « Pas besoin » et « Manquant en rayon ».\n"
+      "toucher|Décocher|Garder le doigt un instant sur la case, sans bouger : elle se vide. Un appui bref ne la vide pas (téléphone dans la poche).\n"
+      "voir|Appui très long|Le détail, avec « Pas besoin » et « Manquant en rayon ».\n"
       "pause|Pause|Interrompre sans rien perdre.\n"
       "drapeau|Terminer|Voir les manquants, puis ranger la course.";
 

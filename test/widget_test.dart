@@ -1366,10 +1366,40 @@ void main() {
       await _ouvrirListe(tester, etat.nomListe(l4), 'Reprendre les courses');
       expect(find.text('Magasin 1 · 5 / 9'), findsOneWidget);
 
-      // Case cochée : un appui la vide, puis les appuis rapprochés la cochent et la disent manquante
+      // 31/12/2026 (téléphone dans la poche) : un appui bref sur une case cochée ne la vide pas
       await tester.ensureVisible(find.byKey(ValueKey('case-$fromage')));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 3; i++) {
+      final ignoreesAvant = etat.touchesIgnorees;
+      await tester.tap(find.byKey(ValueKey('case-$fromage')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(etat.ligne(l4, fromage)!.coche, isTrue, reason: 'un appui bref ne décoche plus');
+      expect(etat.touchesIgnorees, ignoreesAvant + 1);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Deux cases différentes touchées à la suite (moins de 0,6 s) : rien ne change, la première est remise
+      final autre = l4.lignes.firstWhere((g) => !g.coche && g.produitId != fromage).produitId;
+      final voisin = l4.lignes.firstWhere((g) => !g.coche && g.produitId != fromage && g.produitId != autre).produitId;
+      await tester.ensureVisible(find.byKey(ValueKey('case-$autre')));
+      await tester.pumpAndSettle();
+      if (find.byKey(ValueKey('case-$voisin')).hitTestable().evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(ValueKey('case-$autre')));
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.tap(find.byKey(ValueKey('case-$voisin')));
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(etat.ligne(l4, autre)!.coche, isFalse, reason: 'rafale : la première touche est annulée');
+        expect(etat.ligne(l4, voisin)!.coche, isFalse);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      }
+
+      // Case cochée : un appui maintenu la vide, puis les appuis rapprochés la cochent et la disent manquante
+      await tester.ensureVisible(find.byKey(ValueKey('case-$fromage')));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(ValueKey('case-$fromage')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(etat.ligne(l4, fromage)!.coche, isFalse, reason: 'appui maintenu : vidée');
+      for (var i = 0; i < 2; i++) {
         await tester.tap(find.byKey(ValueKey('case-$fromage')));
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -1389,13 +1419,18 @@ void main() {
       }
 
       await appuis(1);
+      expect(etat.manquant(l4, fromage), isTrue, reason: '31/12/2026 : après une pause, un appui bref ne vide plus');
+      await tester.longPress(find.byKey(ValueKey('case-$fromage')));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(etat.manquant(l4, fromage), isFalse);
-      expect(etat.ligne(l4, fromage)!.coche, isFalse, reason: 'après une pause : vide');
+      expect(etat.ligne(l4, fromage)!.coche, isFalse, reason: 'après une pause, appui maintenu : vide');
       await appuis(3);
       expect(etat.estPasBesoin(l4, fromage), isTrue);
       expect(etat.manquant(l4, fromage), isFalse);
       await tester.pump(const Duration(seconds: 3));
-      await appuis(3); // pause : vide, puis cochée, manquant
+      await tester.longPress(find.byKey(ValueKey('case-$fromage'))); // pause : vide (appui maintenu)
+      await tester.pump(const Duration(milliseconds: 300));
+      await appuis(2); // puis cochée, manquant
       expect(etat.manquant(l4, fromage), isTrue);
       expect(etat.estPasBesoin(l4, fromage), isFalse);
       for (var i = 0; i < 4; i++) {

@@ -260,6 +260,10 @@ class Etat extends ChangeNotifier {
   /// réglé dans Apparence et gardé) ; propre à l'appareil.
   int zoomListes = 0;
 
+  /// Touches ignorées pendant les courses (téléphone dans la poche, 31/12/2026) : compteur de l'appareil,
+  /// montré dans Dépannage.
+  int touchesIgnorees = 0;
+
   /// Tri de la liste en préparation : 'rayon' ou 'alpha' (17/12/2026) ; propre à l'appareil.
   String triPreparation = 'rayon';
 
@@ -580,6 +584,7 @@ class Etat extends ChangeNotifier {
     iconesListes = options?['iconesListes'] as bool? ?? true;
     debordIcones = options?['debordIcones'] as String? ?? 'normal';
     zoomListes = (options?['zoomListes'] as num? ?? 0).toInt().clamp(0, 2);
+    touchesIgnorees = (options?['touchesIgnorees'] as num? ?? 0).toInt();
     triPreparation = options?['triPreparation'] == 'alpha' ? 'alpha' : 'rayon';
     presentationPreparation = options?['presentationPreparation'] == 'secteur' ? 'secteur' : 'rayon';
     saisonFond = options?['saisonFond'] as String? ?? 'auto';

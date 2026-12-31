@@ -221,7 +221,15 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
             ),
             // 17/12/2026 (Aristide) : la liste des recettes choisies en début de liste, fixe au-dessus des articles.
             haut: [zoneRecettes(context, _recettes(context, l))],
-            corps: etapes.isEmpty
+            // 31/12/2026 : les doigts posés sur la liste sont comptés (plusieurs à la fois : téléphone dans la poche).
+            corps: Listener(
+              onPointerDown: (_) {
+                _doigts++;
+                if (_doigts > 1) _plusieursDoigtsLe = clock.now();
+              },
+              onPointerUp: (_) => _doigts = math.max(0, _doigts - 1),
+              onPointerCancel: (_) => _doigts = math.max(0, _doigts - 1),
+              child: etapes.isEmpty
                 ? Center(child: Text('La liste est vide.', style: Charte.texte(16)))
                 : avecLoupe(
                   context,
@@ -254,6 +262,7 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
                           ],
                   ),
                 ),
+            ),
             bas: [
               BarreAction(boutons: [
                 Bouton(texte: 'Pause', icone: Icons.pause, onTap: () => _pause(context, l, e)),
@@ -313,6 +322,8 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
       // 13/11/2026 (Aristide), généralisé à toutes les versions le 14/11 : aucun geste sur l'article lui-même ;
       // la case coche (deux appuis : manquant) ; appui long sur la case : le détail, fermé seul après 4 secondes.
       onCase: () => _appui(etat, l, p, x),
+      // 31/12/2026 : une case faite ne se vide que par un appui maintenu, relâché sans bouger.
+      onCaseMaintenue: _etatCase(etat, l, p.id) == 0 ? null : () => _vider(etat, l, p),
       onCaseLong: () {
         HapticFeedback.mediumImpact();
         // 24/11/2026 (Aristide) : le détail propose aussi « Pas besoin » et « Manquant en rayon ».
@@ -355,13 +366,62 @@ class _EcranCoursesSecteurState extends State<EcranCoursesSecteur> {
   /// en boucle : cochée, manquant, pas besoin, vide… Après une pause, un appui coche une case vide
   /// et remet à vide une case cochée, manquante ou « pas besoin ».
   /// 13/11/2026 (Aristide) : le secteur où l'on vient de cocher prend le haut de l'écran, la série finie.
+  /// 31/12/2026 (Aristide : des coches décrochées à tort, téléphone glissé dans la poche). Ignorés : un appui
+  /// bref sur une case déjà faite (hors série), deux cases différentes touchées à moins de [delaiRafale]
+  /// (la première est alors remise comme avant), une touche pendant que plusieurs doigts sont posés.
+  static const delaiRafale = Duration(milliseconds: 600);
+  int _doigts = 0;
+  DateTime _plusieursDoigtsLe = DateTime(2000);
+  (String, int)? _precedent; // dernière case changée par un appui et son état d'avant
+  DateTime _derniereAide = DateTime(2000);
+
+  bool _ignorer(Etat etat, Liste l, String id) {
+    final maintenant = clock.now();
+    if (_doigts > 1 || maintenant.difference(_plusieursDoigtsLe) < const Duration(milliseconds: 400)) return true;
+    final rafale = _dernierAppui != null && _dernierAppui != id && maintenant.difference(_dernierAppuiLe) < delaiRafale;
+    if (!rafale) return false;
+    if (_precedent case (final autre, final avant)) {
+      _mettreCase(etat, l, autre, avant);
+      _precedent = null;
+      etat.noterToucheIgnoree();
+    }
+    _dernierAppuiLe = maintenant; // la rafale continue tant que les touches se suivent
+    return true;
+  }
+
+  void _vider(Etat etat, Liste l, Produit p) {
+    if (_ignorer(etat, l, p.id)) {
+      etat.noterToucheIgnoree();
+      return;
+    }
+    _dernierAppui = p.id;
+    _dernierAppuiLe = clock.now();
+    _precedent = (p.id, _etatCase(etat, l, p.id));
+    _mettreCase(etat, l, p.id, 0);
+    HapticFeedback.mediumImpact();
+  }
+
   void _appui(Etat etat, Liste l, Produit p, Etape? x) {
+    if (_ignorer(etat, l, p.id)) {
+      etat.noterToucheIgnoree();
+      return;
+    }
     final maintenant = clock.now(); // heure simulée dans les essais
     final suite = _dernierAppui == p.id && maintenant.difference(_dernierAppuiLe) < delaiSerie;
+    final avant = _etatCase(etat, l, p.id);
+    if (!suite && avant != 0) {
+      // Case faite, hors série : un appui bref ne la vide plus (poche) ; un mot d'aide de temps en temps.
+      etat.noterToucheIgnoree();
+      if (maintenant.difference(_derniereAide) > const Duration(seconds: 20)) {
+        _derniereAide = maintenant;
+        Nav.message(context, 'Pour décocher, gardez le doigt un instant sur la case');
+      }
+      return;
+    }
     _dernierAppui = p.id;
     _dernierAppuiLe = maintenant;
-    final avant = _etatCase(etat, l, p.id);
-    final apres = suite ? (avant + 1) % 4 : (avant == 0 ? 1 : 0);
+    _precedent = (p.id, avant);
+    final apres = suite ? (avant + 1) % 4 : 1;
     _mettreCase(etat, l, p.id, apres);
     apres >= 2 ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick();
     if (x == null || apres != 1) return;
