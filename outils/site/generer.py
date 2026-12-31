@@ -251,7 +251,7 @@ VISITE_DETAIL = [  # visite détaillée, 20 étapes (04/11/2026, Aristide)
     ('07 Partir', 'Partir faire les courses', 'On indique qui fait les courses et dans quel magasin, avec quel parcours.',
      ['« Enregistrer le parcours » l\'apprend dès la première fois.', 'Chacun a son parcours, dans chaque magasin.']),
     ('08 En-magasin', 'En magasin', 'La liste suit l\'ordre des allées. Un appui sur la grande case coche l\'article quand il est dans le chariot ; son secteur remonte en haut.',
-     ['Des appuis rapprochés sur la case : manquant en rayon, puis « pas besoin » ; un appui long : le détail.', 'L\'ordre des coches apprend le parcours : les rayons nouveaux s\'insèrent à leur place.', '« Pause » sans rien perdre.']),
+     ['Des appuis rapprochés sur la case : manquant en rayon, puis « pas besoin » ; pour décocher, garder le doigt un instant (rien ne se décoche dans la poche).', 'L\'ordre des coches apprend le parcours : les rayons nouveaux s\'insèrent à leur place.', '« Pause » sans rien perdre.']),
     ('08 Terminer', 'Le bilan', 'Avant de terminer : les articles manquants, ceux dont on n\'avait pas besoin et les non cochés, le montant, le ticket de caisse.',
      ['Les articles non achetés peuvent partir dans une prochaine liste.', 'Un résumé peut être envoyé au foyer.']),
     ('09 Course-passee', 'Les courses passées', 'Chaque course garde ses articles, son montant et son ticket de caisse.',

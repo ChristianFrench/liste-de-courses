@@ -304,6 +304,32 @@ corps += p('') + h('1. Contenu livré') + puces(CONTENU_107)
 corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
 corps += h('3. Écarts et points ouverts') + puces(OUVERTS_107)
 ecrire('Fiche d\'evolution 1.0.6.odt', 'Fiche d\'evolution 1.0.7.odt', corps, t, 'Fiche d\'évolution 1.0.7')
+# ------------------------------------------------------------------ Fiche d'évolution 1.0.8
+DATE = '31 décembre 2026'
+CONTENU_108 = [
+    ('Synchronisation allégée :', 'chaque appareil garde sur le serveur un petit sommaire de son état ; à l\'ouverture, seules les parts qui ont changé depuis la dernière réception sont reçues (avant : tout l\'état de chaque appareil, à chaque ouverture et après chaque modification).'),
+    ('Arrivée d\'un appareil :', 'chaque appareil en ligne ne lui envoie que ses propres modifications, et à lui seul (avant : chacun renvoyait tout le foyer, à tous).'),
+    ('Sans blocage :', 'plus de fenêtre « Synchronisation en cours » : une fine barre en haut de l\'écran ; ce qui arrive en nombre est intégré en une seule fois, à la fin.'),
+    ('Dépannage :', 'messages et octets envoyés et reçus par genre ; nombre de touches ignorées pendant les courses.'),
+    ('Courses, téléphone dans la poche :', 'une case faite ne se vide que par un appui maintenu, relâché sans bouger ; un appui bref sur une case faite, deux cases touchées à moins de 0,6 s ou plusieurs doigts posés sont ignorés. Le détail : appui de plus de 1,5 s.'),
+]
+OUVERTS_108 = OUVERTS_106 + [
+    'Temps de synchronisation réels à relever dans Dépannage (compteurs) ; essai en poche à confirmer pendant les courses (sinon : capteur de proximité).',
+    'Les appareils restés sur une version antérieure reçoivent et envoient comme avant, sans les gains.',
+]
+t = Tables()
+corps = p('Fiche d\'évolution — version 1.0.8', 'Titre') + p(f'Emplettes — la liste de courses du foyer, de la recette au chariot — {DATE}', 'SousTitre')
+corps += t.table([4.0, 13.0], ['Rubrique', 'Valeur'], [
+    ['Version', '1.0.8'],
+    ['Date', DATE],
+    ['Origine', 'Demandes du maître d\'ouvrage des 30 et 31 décembre 2026 (temps de synchronisation, interface bloquée, coches décrochées dans la poche), puis clôture en version officielle'],
+    ['Plateformes', 'Android (APK et APK de démonstration), Windows (installateur), web (navigateur, iPhone, iPad, PC), console Windows du catalogue.'],
+    ['Version précédente', '1.0.7 — 29 décembre 2026'],
+])
+corps += p('') + h('1. Contenu livré') + puces(CONTENU_108)
+corps += h('2. Contradictions signalées') + p(escape('Aucune contradiction en suspens.'))
+corps += h('3. Écarts et points ouverts') + puces(OUVERTS_108)
+ecrire('Fiche d\'evolution 1.0.7.odt', 'Fiche d\'evolution 1.0.8.odt', corps, t, 'Fiche d\'évolution 1.0.8')
 # ------------------------------------------------------------------ Cahier de tests 1.0
 ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Premier lancement sur un appareil neuf : choisir « Seul ».', 'Catalogue commun, enseignes et listes d\'exemple ; Accueil avec « Comment ça marche ».', 'Oui'),
@@ -331,6 +357,7 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Nouvelle liste depuis une liste type, une course passée, un mail collé.', 'La liste est créée et reste modifiable.', 'Oui'),
     ('« Liste prête », puis Courses › « Faire les courses ».', 'Choix du membre, du magasin et du parcours ; la liste suit l\'ordre des allées.', 'Oui'),
     ('En magasin : toucher une case, puis par appuis rapprochés.', 'Cochée, manquant (croix rouge), pas besoin (tiret gris), vide ; après 1,5 s le secteur se range.', 'Oui'),
+    ('En magasin : toucher brièvement une case cochée, puis y garder le doigt un instant ; mettre le téléphone en poche.', 'Un appui bref ne décoche pas ; l\'appui maintenu vide la case ; aucune coche décrochée dans la poche ; Dépannage compte les touches ignorées.', 'Partiel'),
     ('Pendant les courses, essayer de modifier la liste depuis un autre appareil.', 'La liste en cours ne change pas ; les changements vont dans la préparation du jour.', 'Oui'),
     ('« Terminer » : bilan, montant, résumé au foyer.', 'Manquants, pas besoin et non cochés listés ; le mail part ; la course passe dans Terminées.', 'Partiel'),
     ('Refaire une course dans le même magasin.', 'Le parcours appris range la liste dans l\'ordre des coches précédentes.', 'Oui'),
@@ -343,7 +370,8 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Gérer › Foyer › Messages : envoyer un message.', 'Notification sur l\'autre appareil Android, même application fermée.', '—'),
     ('Couper le réseau, envoyer un message au foyer, rétablir le réseau.', '« Envoi en attente » dans Collaboration ; le message part dans les 30 s.', 'Oui'),
     ('Deux appareils sur la même liste : supprimer des articles sur l\'un.', 'L\'autre suit aussitôt, sans fenêtre « Synchronisation du foyer ».', '—'),
-    ('Laisser un appareil hors ligne pendant de nombreuses modifications, puis le reconnecter ; ouvrir ensuite Gérer › Dépannage.', 'Fenêtre « Synchronisation en cours » avec les catégories reçues, sans nombres ; elle disparaît une fois tout intégré ; le journal donne durées et nombres par catégorie et par table.', 'Partiel'),
+    ('Laisser un appareil hors ligne pendant de nombreuses modifications, puis le reconnecter ; ouvrir ensuite Gérer › Dépannage.', 'Fine barre « Synchronisation » en haut, sans bloquer l\'écran ; seules les parts changées sont reçues ; le journal donne durées et nombres, les compteurs les messages et octets par genre.', 'Partiel'),
+    ('Fermer puis rouvrir l\'application sans rien changer ailleurs ; Gérer › Dépannage.', 'Aucune part de l\'état reçue à la réouverture.', 'Oui'),
     ('Console : publier une nouvelle version du catalogue.', 'Les appareils affichent la fenêtre des nouveautés (totaux) au lancement.', 'Partiel'),
     ('Gérer › Catalogue des produits et des marques : ajouter un produit, une marque.', 'Trouvés dans la recherche, marqués comme ajoutés par le foyer.', 'Oui'),
     ('Gérer › Apparence : changer de palette, d\'icônes des titres, de zoom et de tri.', 'Toute l\'application change de couleurs ; l\'aperçu, juste sous les réglages, suit chaque choix ; la loupe et « A→Z » de la préparation reprennent le zoom et le tri choisis.', 'Oui'),
@@ -354,11 +382,11 @@ ESSAIS = [  # (procédure, résultat attendu, auto)
     ('Site emplettes.eu : Accueil (chiffres, vidéo), Découvrir sur téléphone, Essayer.', 'Chiffres à jour ; écran lisible avec son explication ; la démonstration s\'ouvre.', '—'),
 ]
 t = Tables()
-corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.7 — {DATE}', 'SousTitre')
+corps = p('Cahier de tests — Emplettes', 'Titre') + p(f'Version testée : 1.0.8 — {DATE}', 'SousTitre')
 corps += h('1. Mode d\'emploi')
-corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6 et 1.0.7.'))
+corps += p(escape('Ce cahier remplace celui de la version 1.0 (conservé dans l\'historique du dépôt). Il reprend les fonctions décrites dans les fiches d\'évolution 1.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6, 1.0.7 et 1.0.8.'))
 corps += p(escape('Colonne « Auto » : « Oui » = rejoué par GitHub à chaque compilation ; « Partiel » = en partie ; « — » = manuel. Colonnes Windows, Android et Web : « OK » ou « KO ». Les essais de foyer demandent deux appareils.'))
 corps += h('2. Essais') + t.table([1.0, 5.4, 5.0, 1.2, 1.5, 1.5, 1.4], ['N°', 'Procédure', 'Résultat attendu', 'Auto', 'Windows', 'Android', 'Web'],
                                   [[f'T{i}', a, b, c, '', '', ''] for i, (a, b, c) in enumerate(ESSAIS, 1)])
 corps += h('3. Observations') + t.table([1.4, 2.4, 8.6, 4.6], ['N°', 'Plateforme', 'Constat', 'Suite donnée'], [['', '', '', ''] for _ in range(8)])
-ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.7')
+ecrire('Cahier de tests.odt', 'Cahier de tests.odt', corps, t, 'Cahier de tests 1.0.8')
