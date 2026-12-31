@@ -113,7 +113,10 @@ class _FenetreDiffereeState extends State<_FenetreDifferee> {
   void initState() {
     super.initState();
     if (!_dejaMontree) {
-      _attente = Timer(const Duration(milliseconds: 700), () {
+      // 31/12/2026 (Aristide : une fenêtre « Affichage » qui passe trop vite pour être lue) : 2 s, et jamais pour
+      // la dernière étape (l'écran arrive).
+      _attente = Timer(const Duration(seconds: 2), () {
+        if (etapeOuverture.value.texte.startsWith('Affichage')) return;
         _dejaMontree = true;
         if (mounted) setState(() {});
       });
