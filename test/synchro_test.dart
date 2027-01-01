@@ -122,6 +122,84 @@ void main() {
     expect(b.appliquer(modifB), 0);
   });
 
+  test('01/01/2027 : une coche reçue ne relit que les listes ; une modification locale ne la défait pas', () {
+    final d = demo();
+    final a = Stockage.ouvrir(':memory:');
+    a.ecrire(parLeModele(d));
+    a.horloge = Horloge('A');
+    a.toutJournaliser(a.lire());
+    final b = Stockage.ouvrir(':memory:');
+    b.ecrire(parLeModele(vide(d)));
+    b.horloge = Horloge('B');
+    b.toutJournaliser(b.lire(), tables: {'membre'});
+    b.appliquer(envoi(a, 'A'));
+    expect(b.lectureRapidePossible, isFalse, reason: 'le catalogue vient d\'arriver');
+    b.ecrire(parLeModele(b.lire()));
+    expect(b.lectureRapidePossible, isTrue);
+
+    String canon(Object? o) => jsonEncode(o is Map
+        ? {for (final k in (o.keys.toList()..sort())) k: jsonDecode(canon(o[k]))}
+        : o is List
+            ? [for (final x in o) jsonDecode(canon(x))]
+            : o);
+
+    // A coche un article et change une quantité : B ne relit que les listes, et lit la même chose qu'en entier.
+    final dernierA = envoi(a, 'A').last['h'] as String;
+    final ja = parLeModele(a.lire());
+    final liste = (ja['listes'] as List).first as Map;
+    final lignes = liste['lignes'] as List;
+    (lignes[0] as Map)['coche'] = {'par': 'm-A', 'le': '2027-01-01T10:00:00'};
+    (lignes[1] as Map)['quantite'] = 7;
+    a.ecrire(ja);
+    final modif = envoi(a, 'A', dernierA);
+    expect(b.appliquer(modif), modif.length);
+    expect(b.tablesAppliquees.every(Stockage.tablesRelues.contains), isTrue, reason: '${b.tablesAppliquees}');
+    final rapide = b.lireListes();
+    expect(rapide, isNotNull);
+    expect(canon(rapide), canon(b.lire()), reason: 'lecture allégée = lecture complète');
+
+    // B relit en allégé, puis modifie localement une autre liste : la coche et la quantité reçues restent.
+    b.appliquer(modif); // rien de neuf
+    final jb = parLeModele(b.lireListes()!);
+    final autre = (jb['listes'] as List).last as Map;
+    ((autre['lignes'] as List).first as Map)['quantite'] = 9;
+    b.ecrire(jb);
+    final lb = ((b.lire()['listes'] as List).firstWhere((l) => l['id'] == liste['id']) as Map)['lignes'] as List;
+    expect(lb.firstWhere((g) => g['produitId'] == lignes[0]['produitId'])['coche'], isNotNull);
+    expect(lb.firstWhere((g) => g['produitId'] == lignes[1]['produitId'])['quantite'], 7);
+    final modifB = envoi(b, 'B');
+    expect(modifB.where((o) => o['t'] == 'ligne_liste' && (o['v'] as String).contains('"quantite":9')), hasLength(1));
+    expect(modifB.where((o) => o['t'] != 'membre' && o['t'] != 'ligne_liste'), isEmpty, reason: 'rien d\'autre ne repart');
+
+    // A ajoute un article à une liste (il part avec son emplacement) : toujours une lecture allégée.
+    final dernierA1 = envoi(a, 'A').last['h'] as String;
+    final ja1 = parLeModele(a.lire());
+    final l1 = (ja1['listes'] as List).first as Map;
+    final dans = {for (final g in l1['lignes'] as List) g['produitId']};
+    final nouveau = (ja1['produits'] as List).firstWhere((p) => !dans.contains(p['id']))['id'];
+    (l1['lignes'] as List).add({'produitId': nouveau, 'quantite': 1});
+    a.ecrire(ja1);
+    final ajout = envoi(a, 'A', dernierA1);
+    expect(b.appliquer(ajout), greaterThan(0));
+    expect(b.tablesAppliquees, isNot(contains('produit')), reason: '${b.tablesAppliquees}');
+    // Relu en allégé puis réécrit tel quel : rien ne repart (le compteur changé par la base n'est pas une modification).
+    final avantB = envoi(b, 'B').length;
+    final r = b.lireListes();
+    expect(r, isNotNull);
+    b.ecrire(parLeModele(r!));
+    expect(envoi(b, 'B').length, avantB);
+    expect(canon(b.lireListes()), canon(b.lire()), reason: 'compteur d\'utilisation compris');
+
+    // Un produit renommé sur A : la lecture allégée n'est plus possible (le catalogue a changé).
+    final dernierA2 = envoi(a, 'A').last['h'] as String;
+    final ja2 = parLeModele(a.lire());
+    ((ja2['produits'] as List).first as Map)['nom'] = 'Produit renommé';
+    a.ecrire(ja2);
+    b.appliquer(envoi(a, 'A', dernierA2));
+    expect(b.lectureRapidePossible, isFalse);
+    expect(b.lireListes(), isNull);
+  });
+
   test('rejoindre un foyer : produits ajoutés et listes en préparation gardés, ajoutés au foyer', () {
     final d = demo();
     final e = Etat.instance..enregistrementActif = false;

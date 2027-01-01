@@ -1373,7 +1373,20 @@ class Synchro extends ChangeNotifier {
       if (ouverture case final o? when !o.finie) o.recues += n;
       final ignores = _base?.ignores ?? 0, attente = _base?.nbEnAttente ?? 0;
       final de = {for (final o in lot) appareils[o['n']]?.nom ?? '?'}.join(', ');
-      _noter('Reçu de $de : ${_resume(lot)}'
+      // 01/01/2027 : délai depuis la modification sur l'autre appareil (horloge corrigée de son décalage),
+      // puis le coût ici : intégration dans la base et relecture (allégée ou complète).
+      var plusRecent = '';
+      for (final o in lot) {
+        final h = o['h'] as String? ?? '';
+        if (h.compareTo(plusRecent) > 0) plusRecent = h;
+      }
+      final faitLe = int.tryParse(plusRecent.length >= 15 ? plusRecent.substring(0, 15) : '');
+      final auteur = appareils[plusRecent.length > 22 ? plusRecent.substring(22) : ''];
+      final delai = faitLe == null ? null : DateTime.now().millisecondsSinceEpoch - (faitLe - (auteur?.decalage ?? 0) * 1000);
+      final cout = ' — ${delai != null && delai >= 0 && delai < 600000 ? '${(delai / 1000).toStringAsFixed(1)} s après la modification, ' : ''}'
+          'intégration ${EtatChargement.dureeIntegration} ms, relecture ${EtatChargement.dureeRelecture} ms '
+          '(${EtatChargement.relectureRapide ? 'allégée' : 'complète'})';
+      _noter('Reçu de $de : ${_resume(lot)}$cout'
           '${ignores > 0 ? ' ; $ignores déjà plus récents ici, laissés de côté' : ''}'
           '${attente > 0 ? ' ; $attente en attente' : ''}');
       for (final e in _base?.erreurs ?? const <String>[]) {

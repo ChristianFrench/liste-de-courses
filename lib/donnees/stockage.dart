@@ -279,7 +279,26 @@ class Stockage {
   // ------------------------------------------------------------ Lecture
 
   /// Reconstitue le JSON de l'état (même forme que « Données maquette.json »).
-  Map<String, dynamic> lire() {
+  Map<String, dynamic> lire() => _lire(null);
+
+  /// 01/01/2027 (Aristide : une coche reçue relisait toute la base) : tables relues par [lireListes] ; les
+  /// autres (catalogue : promotions, magasins, rayons, secteurs, marques, formats, produits, parcours) sont
+  /// reprises de la dernière lecture complète, tant qu'aucune écriture ne les a touchées.
+  static const tablesRelues = {'foyer', 'membre', 'invitation', 'parametre', 'liste', 'ligne_liste', 'ticket', 'emplacement'};
+  static const _sectionsGardees = ['typesPromotion', 'magasins', 'rayons', 'secteurs', 'marques', 'packagings', 'produits', 'parcours'];
+  Map<String, dynamic>? _gardees;
+
+  /// Vrai si [lireListes] peut servir (sections du catalogue encore justes).
+  bool get lectureRapidePossible => _gardees != null;
+
+  /// Lecture allégée après une réception qui n'a touché que [tablesRelues] : null si elle n'est pas possible.
+  Map<String, dynamic>? lireListes() => _gardees == null ? null : _lire(_gardees);
+
+  void _oublierGardees(String table) {
+    if (_gardees != null && !tablesRelues.contains(table)) _gardees = null;
+  }
+
+  Map<String, dynamic> _lire(Map<String, dynamic>? gardees) {
     final etat = <String, dynamic>{};
     final f = _db.select('SELECT * FROM foyer ORDER BY rowid LIMIT 1');
     if (f.isEmpty) return etat;
@@ -313,6 +332,9 @@ class Stockage {
       'preliste': {'presencesMin': foyer['preliste_presences_min'], 'sur': foyer['preliste_sur']},
       if (reglage('options') != null) 'options': jsonDecode(reglage('options')!),
     };
+    if (gardees != null) {
+      etat.addAll(gardees);
+    } else {
     etat['typesPromotion'] = [
       for (final t in _db.select('SELECT * FROM type_promotion WHERE archive = 0 ORDER BY ordre_affichage, rowid'))
         {'id': t['id'], 'code': t['code'], 'nom': t['libelle'], 'exemple': t['exemple'] ?? '', 'parametres': jsonDecode(t['parametres'] as String)}
@@ -346,11 +368,12 @@ class Stockage {
           'nbUtilisations': p['nb_utilisations'],
         }
     ];
+    }
     etat['emplacements'] = [
       for (final e in _db.select('SELECT * FROM emplacement ORDER BY rowid'))
         {'magasinId': e['magasin_id'], 'produitId': e['produit_id'], 'secteurId': e['secteur_id']}
     ];
-    etat['parcours'] = [
+    if (gardees == null) etat['parcours'] = [
       for (final p in _db.select('SELECT * FROM parcours WHERE supprime = 0 AND foyer_id = ? ORDER BY rowid', [foyerId]))
         {
           'id': p['id'],
@@ -440,9 +463,31 @@ class Stockage {
     final rectificatives = reglage('rectificatives');
     etat['rectificatives'] = rectificatives == null ? <dynamic>[] : jsonDecode(rectificatives);
 
-    _ecrit
-      ..clear()
-      ..addAll(_empreintes(etat));
+    if (gardees == null) {
+      _ecrit
+        ..clear()
+        ..addAll(_empreintes(etat));
+      _gardees = {for (final k in _sectionsGardees) k: etat[k]};
+    } else {
+      // Le déclencheur R4 a pu changer des compteurs d'utilisation (article ajouté à une liste) : ils sont
+      // recopiés dans les produits gardés, et leur empreinte refaite, sinon la prochaine écriture les renverrait.
+      final c = compteurs();
+      final changes = <dynamic>[];
+      for (final p in etat['produits'] as List) {
+        final n = c[p['id']];
+        if (n != null && n != p['nbUtilisations']) {
+          p['nbUtilisations'] = n;
+          changes.add(p);
+        }
+      }
+      // Empreintes des seules tables relues (les produits et parcours n'y entrent pas, sauf ceux ci-dessus).
+      final e = _empreintes({...etat, 'produits': changes, 'parcours': const <dynamic>[]});
+      final prefixe = 'produit$_sep';
+      bool relue(String cle) => tablesRelues.contains(cle.substring(0, cle.indexOf(_sep)));
+      _ecrit
+        ..removeWhere((cle, _) => relue(cle))
+        ..addAll({for (final x in e.entries) if (relue(x.key) || x.key.startsWith(prefixe)) x.key: x.value});
+    }
     return etat;
   }
 
@@ -497,6 +542,7 @@ class Stockage {
       }
       final reste = referencesOrphelines();
       _referencesAbimees = reste.isNotEmpty;
+      _gardees = null; // des lignes ont été corrigées hors de l'état : la prochaine lecture sera complète
       avertissements.add('références orphelines : ${avant.join(', ')}'
           '${reste.isEmpty ? ' (retirées)' : ' ; restent : ${reste.join(', ')}'}');
     }
@@ -561,6 +607,7 @@ class Stockage {
             continue;
           }
           _ecrit[cle] = empreinte;
+          _oublierGardees(t.nom);
           _journaliser(t.nom, [for (final c in t.cle) ligne[c]], ligne, requete);
         }
         if (t.nom == 'produit' || t.nom == 'parcours') {
@@ -571,6 +618,7 @@ class Stockage {
       }
       for (final cle in _ecrit.keys.where((c) => !presents.contains(c)).toList()) {
         _ecrit.remove(cle);
+        _oublierGardees(cle.split(_sep).first);
         try {
           _retirer(cle, maintenant, requete);
         } on SqliteException catch (e) {
@@ -599,6 +647,7 @@ class Stockage {
       _ecrit
         ..clear()
         ..addAll(ecritAvant);
+      _gardees = null;
       rethrow;
     } finally {
       for (final r in requetes.values) {
@@ -623,6 +672,7 @@ class Stockage {
       presents.add(cle);
       final empreinte = jsonEncode(enfants);
       if (_ecrit[cle] == empreinte) return;
+      _oublierGardees(e.table);
       requete('DELETE FROM ${e.table} WHERE ${e.parent} = ?').execute([parent]);
       final colonnes = [e.parent, e.enfant, if (e.ordre != null) e.ordre!];
       final inserer = requete('INSERT INTO ${e.table} (${colonnes.join(', ')}) VALUES (${List.filled(colonnes.length, '?').join(', ')})');
@@ -1058,6 +1108,9 @@ class Stockage {
   /// Objets reçus mais laissés de côté à la dernière intégration : la version d'ici est plus récente.
   int ignores = 0;
 
+  /// Tables des objets intégrés par le dernier [appliquer] (01/01/2027).
+  final tablesAppliquees = <String>{};
+
   int get nbEnAttente => _db.select('SELECT count(*) AS n FROM synchro_attente').first['n'] as int;
 
   /// Intègre les objets reçus des autres appareils (le plus récent l'emporte). Un objet refusé
@@ -1081,6 +1134,7 @@ class Stockage {
       });
     erreurs.clear();
     ignores = 0;
+    tablesAppliquees.clear();
     var n = 0;
     final requetes = <String, CommonPreparedStatement>{};
     CommonPreparedStatement requete(String sql) => requetes[sql] ??= _db.prepare(sql);
@@ -1111,6 +1165,8 @@ class Stockage {
             .execute([t, k, h, o['n'], v]);
         requete('DELETE FROM synchro_attente WHERE tab = ? AND cle = ?').execute([t, k]);
         horloge?.recevoir(h);
+        tablesAppliquees.add(t);
+        _oublierGardees(t);
         n++;
       }
       _db.execute('COMMIT');

@@ -105,6 +105,13 @@ Contraintes du découpage en extensions (Dart) :
    (« le plus récent l'emporte »). Un objet refusé par la base (son secteur pas encore arrivé) attend dans
    `synchro_attente` et est réessayé.
 5. `Etat.integrerDistant` relit, puis `corrigerHomonymes` remet chaque produit homonyme dans son secteur.
+   Relecture allégée (01/01/2027) : si les objets reçus ne touchent que `Stockage.tablesRelues` (foyer, membres,
+   invitation, réglages, listes, articles, tickets, emplacements — coches, ajouts, quantités, manquants),
+   `Stockage.lireListes()` ne relit que ces tables et reprend le catalogue (promotions, magasins, rayons,
+   secteurs, marques, formats, produits, parcours) de la lecture précédente, compteurs d'utilisation recopiés.
+   Seules les empreintes de ces tables (et des produits dont le compteur a bougé) sont refaites. Toute écriture
+   ou réception d'une autre table, tout ROLLBACK ou correction de clé invalide ce cache : lecture complète.
+   Le journal « Reçu de … » donne le délai depuis la modification et les durées (intégration, relecture).
 6. À la connexion (allégée le 30/12/2026) :
    - abonnement à `ldc/<code>/+/+` (présences, modifs, contrôles, sommaires), `ldc/<code>/+` (bonjour, ferme)
      et `ldc/<code>/pour/<moi>/+` (réponses à mon bonjour) ; **pas** à `etat/…` : l'ancien `ldc/<code>/#` est

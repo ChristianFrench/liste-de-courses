@@ -252,15 +252,28 @@ extension EtatChargement on Etat {
     final s = _foyer;
     if (s == null) return 0;
     enregistrer(); // ce qui vient d'être fait ici passe d'abord
+    final chrono = Stopwatch()..start();
     final n = s.appliquer(objets);
+    dureeIntegration = chrono.elapsedMilliseconds;
+    relectureRapide = false;
+    dureeRelecture = 0;
     if (n > 0) {
-      lire(s.lire());
+      // 01/01/2027 (Aristide) : une réception qui ne touche que les listes, leurs articles, les tickets, les
+      // réglages ou les emplacements ne relit que ces tables ; le catalogue est repris de la lecture d'avant.
+      final rapide = s.tablesAppliquees.every(Stockage.tablesRelues.contains) ? s.lireListes() : null;
+      relectureRapide = rapide != null;
+      lire(rapide ?? s.lire());
       // Objets venus d'un appareil pas encore à jour : rayons, secteurs et emplacements d'un magasin.
       unifierStructure();
       _retrouverMoi(s);
+      dureeRelecture = chrono.elapsedMilliseconds - dureeIntegration;
     }
     return n;
   }
+
+  /// Mesures de la dernière réception (journal de la synchronisation, 01/01/2027).
+  static int dureeIntegration = 0, dureeRelecture = 0;
+  static bool relectureRapide = false;
 
   /// Rejoindre un foyer : les données de cet appareil sont mises de côté (fichier gardé)
   /// et remplacées par un foyer vide, avec [nom] comme membre, qui se remplit de ce que les autres envoient.
