@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../composants/composants.dart';
 import '../donnees/modele.dart';
@@ -200,6 +201,18 @@ class EcranPartage extends StatelessWidget {
               }
             : null,
       ),
+      // 02/01/2027 (Aristide : « Impossible de copier le texte ») : le journal part dans le presse-papiers.
+      if (s.journal.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Bouton(
+          texte: 'Copier le journal',
+          icone: Icons.copy,
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: [for (final e in s.journal.take(40)) '${heure(e.t)}  ${e.texte}'].join('\n')));
+            Nav.message(context, 'Journal copié : collez-le dans votre message');
+          },
+        ),
+      ],
       const SizedBox(height: 10),
       if (s.journal.isNotEmpty) Text('Échanges récents', style: Charte.texte(15, gras: true)),
     ];
