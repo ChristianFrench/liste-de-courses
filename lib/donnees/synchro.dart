@@ -1386,6 +1386,15 @@ class Synchro extends ChangeNotifier {
       final cout = ' — ${delai != null && delai >= 0 && delai < 600000 ? '${(delai / 1000).toStringAsFixed(1)} s après la modification, ' : ''}'
           'intégration ${EtatChargement.dureeIntegration} ms, relecture ${EtatChargement.dureeRelecture} ms '
           '(${EtatChargement.relectureRapide ? 'allégée' : 'complète'})';
+      // 02/01/2027 (Aristide : des messages reçus à la reprise de la connexion sans activité ailleurs) : le
+      // serveur redonne, après une coupure, ce dont il n'a pas eu l'accusé de réception (QoS 1) ; déjà dans la
+      // base, rien n'est appliqué ni relu : le journal le dit, au lieu d'un « Reçu de » trompeur.
+      if (n == 0) {
+        _noter('Redonné par le serveur, de $de : ${lot.length} objet${lot.length > 1 ? 's' : ''} '
+            'déjà connu${lot.length > 1 ? 's' : ''} ici, ignoré${lot.length > 1 ? 's' : ''}');
+        _verifierApresReception();
+        return;
+      }
       _noter('Reçu de $de : ${_resume(lot)}$cout'
           '${ignores > 0 ? ' ; $ignores déjà plus récents ici, laissés de côté' : ''}'
           '${attente > 0 ? ' ; $attente en attente' : ''}');
