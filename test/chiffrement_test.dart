@@ -20,6 +20,8 @@ class _Transport implements Transport {
   Stream<String> get etats => const Stream.empty();
   @override
   bool get connecte => true;
+  @override
+  bool get sessionRetrouvee => false;
   String? testament;
   @override
   Future<void> connecter({required String identifiant, required String sujetTestament, required String testament, required String abonnement}) async {

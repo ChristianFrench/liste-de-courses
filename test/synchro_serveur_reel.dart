@@ -300,6 +300,36 @@ void main() {
     await Future<void>.delayed(const Duration(seconds: 5));
     notice('Réouverture', '${etatsRecus() - avant2} parts reçues ; reçus : ${s.resumeCompteurs(s.receptionsParGenre)}');
     expect(etatsRecus() - avant2, 0, reason: 'rien de nouveau : l\'état n\'est pas reçu une seconde fois');
+
+    // 02/01/2027 : coupure, A modifie une quantité pendant ce temps ; à la reprise, la session gardée par le
+    // serveur apporte la modification, une fois : ni état gardé, ni « bonjour ».
+    await s.deconnecterPourEssai();
+    final dernier = a.objetsDe('NOEUDA', '').map((o) => o['h'] as String).reduce((x, y) => x.compareTo(y) > 0 ? x : y);
+    final ja = a.lire();
+    final ligne = ((ja['listes'] as List).first as Map)['lignes'] as List;
+    (ligne.first as Map)['quantite'] = 42;
+    a.ecrire(ja);
+    final modif = a.objetsDe('NOEUDA', dernier);
+    expect(modif, isNotEmpty);
+    final tb = TransportChiffre(TransportMqtt(serveur), code);
+    final pret2 = Completer<void>();
+    tb.etats.listen((e) {
+      if (e == 'connecte' && !pret2.isCompleted) pret2.complete();
+    });
+    await tb.connecter(identifiant: 'ldc-essai-SB-$code', sujetTestament: '$base/presence/NOEUDA', testament: '{}', abonnement: '$base/rien');
+    await pret2.future.timeout(const Duration(seconds: 30));
+    tb.publier('$base/modifs/NOEUDA', jsonEncode({'de': 'NOEUDA', 'pour': null, 'objets': modif}));
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await tb.fermer();
+    final avant3 = etatsRecus(), bonjours = s.envoisParGenre['bonjour']?.$1 ?? 0;
+    await s.reprendreAvecCode(code);
+    await attendre(
+        () => etat.listes.any((l) => l.lignes.any((g) => g.quantite == 42)), secondes: 30);
+    await Future<void>.delayed(const Duration(seconds: 3));
+    notice('Reprise avec session', 'reçus : ${s.resumeCompteurs(s.receptionsParGenre)}');
+    expect(s.journal.any((e) => e.texte.startsWith('Session retrouvée')), isTrue);
+    expect(etatsRecus() - avant3, 0);
+    expect(s.envoisParGenre['bonjour']?.$1 ?? 0, bonjours, reason: 'pas de « bonjour » : la session suffit');
     await s.arreterPartage();
   }, timeout: const Timeout(Duration(minutes: 4)));
 }

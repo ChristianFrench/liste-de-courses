@@ -128,6 +128,12 @@ Contraintes du découpage en extensions (Dart) :
    - rattrapage : une seule intégration et un seul rechargement après 0,8 s de calme (5 s au plus,
      `_planifierIntegration`) ; les modifications en direct restent à 400 ms. Plus de fenêtre bloquante :
      `VoileSynchronisation` est une fine barre non bloquante en haut de l'écran.
+   - session retrouvée (02/01/2027) : si le serveur a gardé la session (`Transport.sessionRetrouvee`, drapeau
+     du CONNACK), hors web, pour ce foyer (`synchro_session_sure` = code/appareil, posé après un premier
+     `bonjour`) et après moins de 7 jours d'absence (`synchro_en_ligne_le`, noté à chaque contrôle), il n'y a
+     ni sommaire comparé, ni état gardé demandé, ni `bonjour` : les messages manqués arrivent d'eux-mêmes
+     (Mosquitto OVH : 5 000 messages, 60 jours). Un nouvel appareil, la version web ou une longue absence
+     gardent le rattrapage complet. Objets reçus mais tous déjà connus : journal « Redonné par le serveur ».
    - Dépannage : messages et octets envoyés / reçus par genre (`envoisParGenre`, `receptionsParGenre`).
    - Règle : `Etat` en mémoire et la base doivent rester d'accord entre deux tours de boucle (`ecrire` réécrit
      tout l'état mémoire) : ne jamais intégrer « en tranches » sans recharger.

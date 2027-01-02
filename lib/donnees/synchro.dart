@@ -98,6 +98,9 @@ abstract class Transport {
   Stream<(String sujet, String contenu)> get messages;
   Stream<String> get etats; // 'connecte', 'deconnecte', 'connexion', ou un message d'erreur
   bool get connecte;
+
+  /// 02/01/2027 : le serveur a retrouvé la session gardée de cet appareil (messages manqués mis de côté).
+  bool get sessionRetrouvee;
   Future<void> connecter({
     required String identifiant,
     required String sujetTestament,
@@ -698,6 +701,15 @@ class Synchro extends ChangeNotifier {
             d.cancel();
           }
           _etatsDemandes.clear();
+          // 02/01/2027 (Aristide : « utiliser les messages s'ils sont utiles ») : session retrouvée sur le serveur,
+          // pour ce foyer, après une absence courte (le serveur garde 5 000 messages, 60 jours) : les messages
+          // manqués arrivent d'eux-mêmes, une fois ; ni sommaires, ni état gardé, ni « bonjour ».
+          final absence = DateTime.now().millisecondsSinceEpoch - (int.tryParse(_reglage('en_ligne_le') ?? '') ?? 0);
+          _sessionSure = !kIsWeb &&
+              t.sessionRetrouvee &&
+              _reglage('session_sure') == '$code/$noeud' &&
+              absence < const Duration(days: 7).inMilliseconds;
+          if (_sessionSure) _noter('Session retrouvée sur le serveur : seuls les messages manqués arrivent');
           _sansPanne('l\'annonce aux autres appareils', _annoncer);
           if (_reglage('etat_publie') != _marqueEtat || _partsASalir.isNotEmpty || _reglage('sommaire_publie') != _marqueEtat) {
             _etatDiffere ??= Timer(const Duration(seconds: 5), _publierEtat);
@@ -785,6 +797,7 @@ class Synchro extends ChangeNotifier {
       return;
     }
     _envoiControle = DateTime.now().millisecondsSinceEpoch;
+    _definir('en_ligne_le', '$_envoiControle');
     _envoyer(t, '$_sujet/controle/$noeud', jsonEncode({'de': noeud, 't': _envoiControle}));
     _delaiControle?.cancel();
     _delaiControle = Timer(const Duration(seconds: 10), () {
@@ -825,6 +838,7 @@ class Synchro extends ChangeNotifier {
     _presenceAnnoncee = '${_etat.moi.id}|$nomAppareil';
     _envoyer(t, '$_sujet/presence/$noeud', jsonEncode(_presence(true)), retenu: true);
     envoyerModifs();
+    if (_sessionSure) return;
     // 30/12/2026 : le « bonjour » part une fois reçu l'état gardé sur le serveur : les autres n'envoient
     // alors que ce qui n'y est pas encore (au lieu de tout le foyer, une fois par appareil en ligne).
     _attenteBonjour?.cancel();
@@ -843,8 +857,15 @@ class Synchro extends ChangeNotifier {
       return;
     }
     _attenteBonjour = null;
-    if (_transport?.connecte ?? false) _bonjour();
+    if (_transport?.connecte ?? false) {
+      _bonjour();
+      // Rattrapage fait pour ce foyer : aux prochaines connexions, la session gardée par le serveur suffit.
+      if (!kIsWeb) _definir('session_sure', '$code/$noeud');
+    }
   }
+
+  /// Vrai si la connexion en cours a retrouvé la session gardée par le serveur (voir « connecte »).
+  bool _sessionSure = false;
 
   /// « Voici, pour chaque appareil, la modification la plus récente que je connais. »
   void _bonjour() {
@@ -1102,6 +1123,7 @@ class Synchro extends ChangeNotifier {
   void _recevoirSommaire(String de, Map<String, dynamic> m) {
     if (_base == null || de == noeud) return;
     _sommaires.add(de);
+    if (_sessionSure) return;
     final parts = Map<String, dynamic>.from(m['parts'] as Map? ?? {});
     final recues = _partsRecues[de] ?? const {};
     final manque = <String, String>{};
@@ -1310,7 +1332,8 @@ class Synchro extends ChangeNotifier {
         if (a.enLigne && heure != null) a.decalage = ((heure - DateTime.now().millisecondsSinceEpoch) / 1000).round();
         if (!avant && a.enLigne) {
           _noter('${a.nom} est en ligne');
-          _bonjour(); // il peut avoir des modifications pour moi
+          // Il peut avoir des modifications pour moi ; avec une session gardée, elles arrivent d'elles-mêmes.
+          if (!_sessionSure) _bonjour();
         } else if (avant && !a.enLigne) {
           _noter('${a.nom} est hors ligne');
         }
@@ -1458,6 +1481,8 @@ class TransportMqtt implements Transport {
   Stream<String> get etats => _etats.stream;
   @override
   bool get connecte => _client?.connectionStatus?.state == MqttConnectionState.connected;
+  @override
+  bool get sessionRetrouvee => _client?.connectionStatus?.connectAckMessage?.variableHeader?.sessionPresent ?? false;
 
   @override
   Future<void> connecter({

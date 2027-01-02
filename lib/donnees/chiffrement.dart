@@ -102,6 +102,9 @@ class TransportChiffre implements Transport {
   bool get connecte => dessous.connecte;
 
   @override
+  bool get sessionRetrouvee => dessous.sessionRetrouvee;
+
+  @override
   Future<void> connecter({
     required String identifiant,
     required String sujetTestament,
