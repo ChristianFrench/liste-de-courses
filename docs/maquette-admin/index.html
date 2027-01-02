@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Emplettes · administration (maquette)</title>
+<link rel="icon" href="../images/liste_chariot.png">
+<style>
+@font-face{font-family:"Atkinson";src:url(../polices/AtkinsonHyperlegible-Regular.ttf) format("truetype");font-weight:400}
+@font-face{font-family:"Atkinson";src:url(../polices/AtkinsonHyperlegible-Bold.ttf) format("truetype");font-weight:700}
+:root{--accent:#8AA496;--fonce:#557B66;--fond:#F5F9F6;--barre:#E3EFE7;--sel:#D5E8DC;--sep:#B9D3C3;--n1:#CCD7D1;--encre:#375042;--t2:#5a6a61;
+  --ok:#2E7D4F;--attention:#B7791F;--panne:#B83A3A;--note:#FFF6D6;--note-bord:#E9CF73}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Atkinson",system-ui,"Segoe UI",sans-serif;color:#222;background:var(--fond);font-size:15px;line-height:1.45}
+a{color:var(--fonce)}
+button{font:inherit;cursor:pointer}
+/* Bandeau maquette */
+.bandeau-maquette{background:var(--note);border-bottom:1px solid var(--note-bord);padding:6px 16px;font-size:13px;display:flex;gap:12px;align-items:center}
+.bandeau-maquette b{color:#7a5d00}
+.bandeau-maquette label{margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer}
+body.sans-notes .note{display:none}
+/* Connexion */
+#connexion{min-height:calc(100vh - 32px);display:flex;align-items:center;justify-content:center;padding:20px}
+.carte-cnx{background:#fff;border-radius:14px;box-shadow:0 10px 28px rgba(30,50,40,.18);padding:28px;width:360px;max-width:100%}
+.carte-cnx img{width:72px;display:block;margin:0 auto 6px}
+.carte-cnx h1{text-align:center;color:var(--encre);margin:0 0 18px;font-size:22px}
+/* Structure */
+#appli{display:none;min-height:calc(100vh - 32px)}
+body.connecte #connexion{display:none}
+body.connecte #appli{display:grid;grid-template-columns:240px 1fr;grid-template-rows:56px 1fr}
+header{grid-column:1/3;background:var(--encre);color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px}
+header img{width:38px;height:38px}
+header .titre{font-weight:700;font-size:18px}
+header .etat{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:13px}
+header .pastille{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6fd39a;margin-right:4px}
+header button.sortie{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;padding:4px 12px}
+#burger{display:none;background:none;border:0;color:#fff;font-size:22px}
+nav{background:var(--barre);border-right:1px solid var(--sep);padding:10px 0;overflow-y:auto}
+nav .groupe{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--t2);padding:14px 18px 4px;font-weight:700}
+nav a{display:flex;align-items:center;gap:10px;padding:8px 18px;color:var(--encre);text-decoration:none;font-weight:700;border-left:4px solid transparent}
+nav a:hover{background:var(--sel)}
+nav a.actif{background:#fff;border-left-color:var(--fonce)}
+nav a .compte{margin-left:auto;background:var(--panne);color:#fff;border-radius:999px;font-size:11px;padding:0 7px}
+main{padding:20px 24px 60px;overflow-x:auto}
+.ecran{display:none;max-width:1200px}
+.ecran.visible{display:block}
+h2{margin:0 0 4px;color:var(--encre);font-size:24px}
+.chemin{color:var(--t2);font-size:13px;margin-bottom:14px}
+.chemin a{text-decoration:none}
+h3{color:var(--encre);margin:22px 0 8px;font-size:17px}
+/* Éléments */
+.tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.tuile{background:#fff;border:1px solid var(--sep);border-radius:12px;padding:14px;text-decoration:none;color:inherit;display:block}
+a.tuile:hover{border-color:var(--fonce);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tuile .lib{font-size:13px;color:var(--t2)}
+.tuile .val{font-size:26px;font-weight:700;color:var(--encre)}
+.tuile .sous{font-size:12px;color:var(--t2)}
+.cadre{background:#fff;border:1px solid var(--sep);border-radius:12px;padding:14px;margin-bottom:14px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+table{width:100%;border-collapse:collapse;background:#fff}
+th{text-align:left;font-size:12px;text-transform:uppercase;color:var(--t2);border-bottom:2px solid var(--sep);padding:6px 8px;background:var(--fond)}
+td{border-bottom:1px solid #e6eee9;padding:7px 8px;vertical-align:top}
+tr.clic{cursor:pointer}
+tr.clic:hover td{background:var(--sel)}
+.etiq{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
+.e-ok{background:#DCF2E4;color:var(--ok)}.e-att{background:#FBEBCF;color:var(--attention)}.e-panne{background:#F7DADA;color:var(--panne)}.e-neutre{background:#E8ECEA;color:#555}
+.btn{border:1px solid var(--fonce);background:#fff;color:var(--fonce);border-radius:8px;padding:6px 12px;font-weight:700}
+.btn.plein{background:var(--fonce);color:#fff}
+.btn.danger{border-color:var(--panne);color:var(--panne)}
+.btn.petit{padding:2px 9px;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.barre-outils{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}
+input[type=text],input[type=password],input[type=search],select,textarea{font:inherit;border:1px solid var(--sep);border-radius:8px;padding:7px 10px;background:#fff;width:100%}
+.barre-outils input[type=search]{max-width:320px}
+label.champ{display:block;margin:10px 0}
+label.champ span{display:block;font-size:13px;color:var(--t2);margin-bottom:3px}
+.jauge{height:10px;background:#e6eee9;border-radius:999px;overflow:hidden;margin:4px 0 10px}
+.jauge i{display:block;height:100%;background:var(--accent)}
+.jauge.att i{background:var(--attention)}
+pre.journal{background:#1f2a24;color:#cfe6d7;border-radius:10px;padding:12px;font-size:12.5px;overflow:auto;max-height:300px;margin:0}
+.note{background:var(--note);border:1px solid var(--note-bord);border-radius:10px;padding:10px 12px;margin:10px 0 16px;font-size:13.5px}
+.note b{color:#7a5d00}
+.onglets{display:flex;gap:4px;border-bottom:2px solid var(--sep);margin:6px 0 12px}
+.onglets button{background:none;border:0;padding:8px 14px;font-weight:700;color:var(--t2);border-bottom:3px solid transparent;margin-bottom:-2px}
+.onglets button.actif{color:var(--encre);border-bottom-color:var(--fonce)}
+.arbre{font-size:14px}
+.arbre div{padding:4px 6px;border-radius:6px;cursor:pointer}
+.arbre div:hover{background:var(--sel)}
+.arbre .r{font-weight:700;color:var(--encre)}
+.arbre .s{padding-left:22px}
+.arbre .p{padding-left:44px}
+.arbre .choisi{background:var(--sel);font-weight:700}
+.graph{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
+.graph i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;position:relative}
+.graph i:hover{background:var(--fonce)}
+.graph-axe{display:flex;justify-content:space-between;font-size:11px;color:var(--t2)}
+.fil div{border-left:3px solid var(--sep);padding:4px 0 10px 12px;position:relative}
+.fil div::before{content:"";position:absolute;left:-7px;top:8px;width:11px;height:11px;border-radius:50%;background:var(--accent)}
+.fil small{color:var(--t2)}
+.apercu-site{border:1px solid var(--sep);border-radius:10px;overflow:hidden;background:#fff}
+.apercu-site .haut{background:var(--fond);border-bottom:1px solid var(--sep);padding:6px 10px;font-size:12px;color:var(--t2)}
+.apercu-site .corps{padding:18px;min-height:220px}
+/* Fenêtre */
+#voile{position:fixed;inset:0;background:rgba(20,30,25,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#voile.ouvert{display:flex}
+#fenetre{background:#fff;border-radius:14px;max-width:520px;width:100%;padding:20px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+#fenetre h3{margin-top:0}
+#message{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--encre);color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:60;max-width:90%}
+@media (max-width:860px){
+  body.connecte #appli{grid-template-columns:1fr}
+  #burger{display:block}
+  nav{display:none;position:fixed;top:0;left:0;bottom:0;width:250px;z-index:40;box-shadow:4px 0 16px rgba(0,0,0,.2)}
+  nav.ouvert{display:block}
+  .deux,.trois{grid-template-columns:1fr}
+  header .etat > span{display:none}
+  header .titre{font-size:15px}
+  header button.sortie{padding:3px 8px;font-size:12px}
+  .bandeau-maquette{font-size:11px;flex-wrap:wrap}
+  .tuiles{grid-template-columns:1fr 1fr}
+  .tuile .val{font-size:21px}
+  main{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="bandeau-maquette"><b>MAQUETTE</b> Rien n'est réel ici : les chiffres sont inventés et aucun bouton n'agit sur le serveur.
+  <label><input type="checkbox" id="voirNotes" checked> Notes « À discuter »</label></div>
+
+<!-- ================= CONNEXION ================= -->
+<section id="connexion">
+  <div class="carte-cnx">
+    <img src="../images/liste_chariot.png" alt="">
+    <h1>Emplettes · administration</h1>
+    <label class="champ"><span>Identifiant</span><input type="text" value="aristide"></label>
+    <label class="champ"><span>Mot de passe</span><input type="password" value="maquette"></label>
+    <label class="champ"><span>Code à 6 chiffres (application d'authentification du téléphone)</span><input type="text" value="482 913"></label>
+    <div class="actions"><button class="btn plein" style="width:100%" onclick="entrer()">Se connecter</button></div>
+    <div class="note"><b>À discuter.</b> Double protection : mot de passe + code changeant toutes les 30 s (Google Authenticator, Microsoft Authenticator…). Adresse à part : admin.emplettes.eu. Après 5 essais faux, l'adresse IP est bloquée 1 heure.</div>
+  </div>
+</section>
+
+<!-- ================= APPLICATION ================= -->
+<div id="appli">
+<header>
+  <button id="burger" onclick="document.querySelector('nav').classList.toggle('ouvert')">☰</button>
+  <img src="../images/liste_chariot.png" alt="">
+  <span class="titre">Emplettes · administration</span>
+  <div class="etat">
+    <span><span class="pastille"></span><span class="long">Serveur Gravelines : </span>tout va bien</span>
+    <span class="long">Emplettes 1.0.4</span>
+    <button class="sortie" onclick="sortir()">Se déconnecter</button>
+  </div>
+</header>
+
+<nav>
+  <a href="#accueil" data-e="accueil">🏠 Tableau de bord</a>
+  <div class="groupe">Plateforme OVH</div>
+  <a href="#serveur" data-e="serveur">🖥️ Serveur</a>
+  <a href="#services" data-e="services">⚙️ Services</a>
+  <a href="#securite" data-e="securite">🛡️ Sécurité</a>
+  <a href="#actions" data-e="actions">🧰 Actions et journaux</a>
+  <div class="groupe">Application Emplettes</div>
+  <a href="#clients" data-e="clients">👥 Clients et usage</a>
+  <a href="#catalogues" data-e="catalogues">📚 Catalogues</a>
+  <a href="#versions" data-e="versions">📦 Versions et téléchargements</a>
+  <a href="#site" data-e="site">🌐 Site emplettes.eu</a>
+  <a href="#retours" data-e="retours">💬 Retours clients <span class="compte">3</span></a>
+  <div class="groupe">Console</div>
+  <a href="#reglages" data-e="reglages">🔧 Réglages</a>
+</nav>
+
+<main>
+
+<!-- ---------- TABLEAU DE BORD ---------- -->
+<section class="ecran" id="e-accueil">
+  <h2>Tableau de bord</h2>
+  <div class="chemin">Vue d'ensemble · mis à jour il y a 12 s</div>
+  <div class="tuiles">
+    <a class="tuile" href="#serveur"><div class="lib">Serveur</div><div class="val">✔ Bon</div><div class="sous">Processeur 4 % · disque 31 %</div></a>
+    <a class="tuile" href="#services"><div class="lib">Services</div><div class="val">5 / 5</div><div class="sous">tous en marche</div></a>
+    <a class="tuile" href="#clients"><div class="lib">Foyers actifs (7 jours)</div><div class="val">14</div><div class="sous">sur 21 foyers créés</div></a>
+    <a class="tuile" href="#clients"><div class="lib">Appareils connectés</div><div class="val">9</div><div class="sous">en ce moment</div></a>
+    <a class="tuile" href="#retours"><div class="lib">Retours clients</div><div class="val">3</div><div class="sous">nouveaux, non lus</div></a>
+    <a class="tuile" href="#catalogues"><div class="lib">Catalogue publié</div><div class="val">v3.2</div><div class="sous">1 version candidate en attente</div></a>
+  </div>
+  <div class="deux" style="margin-top:14px">
+    <div class="cadre"><h3 style="margin-top:0">À surveiller</h3>
+      <table>
+        <tr><td><span class="etiq e-att">Attention</span></td><td>7 mises à jour de sécurité en attente sur le serveur</td><td><a href="#serveur">Voir</a></td></tr>
+        <tr><td><span class="etiq e-att">Attention</span></td><td>Une version candidate du catalogue attend votre décision</td><td><a href="#catalogues">Voir</a></td></tr>
+        <tr><td><span class="etiq e-neutre">Info</span></td><td>Certificat emplettes.eu renouvelé automatiquement le 12/12</td><td></td></tr>
+        <tr><td><span class="etiq e-neutre">Info</span></td><td>Sauvegarde de cette nuit faite à 03:15 (184 Mo)</td><td><a href="#serveur">Voir</a></td></tr>
+      </table></div>
+    <div class="cadre"><h3 style="margin-top:0">Messages échangés entre appareils · 14 jours</h3>
+      <div class="graph" id="graph1"></div><div class="graph-axe"><span>8 déc.</span><span>aujourd'hui</span></div></div>
+  </div>
+  <div class="note"><b>À discuter.</b> Le tableau de bord est la page d'arrivée. Chaque tuile mène à sa page. Quelles tuiles voulez-vous voir en premier ? Voulez-vous aussi être prévenu sur le téléphone (notification) quand une tuile passe au rouge ?</div>
+</section>
+
+<!-- ---------- SERVEUR ---------- -->
+<section class="ecran" id="e-serveur">
+  <h2>Serveur</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Plateforme OVH › Serveur</div>
+  <div class="trois">
+    <div class="cadre"><h3 style="margin-top:0">Machine</h3>
+      <div>VPS-1 OVH · Gravelines (France)</div><div>Debian 12 · 2 cœurs · 4 Go · 40 Go</div><div>Adresse 159.173.153.16</div><div>Allumé depuis 9 jours</div></div>
+    <div class="cadre"><h3 style="margin-top:0">Charge</h3>
+      Processeur 4 %<div class="jauge"><i style="width:4%"></i></div>
+      Mémoire 1,1 Go / 4 Go<div class="jauge"><i style="width:28%"></i></div>
+      Disque 12,4 Go / 40 Go<div class="jauge"><i style="width:31%"></i></div></div>
+    <div class="cadre"><h3 style="margin-top:0">Certificats</h3>
+      <table><tr><td>emplettes.eu, www</td><td><span class="etiq e-ok">78 jours</span></td></tr>
+      <tr><td>mqtt.emplettes.eu</td><td><span class="etiq e-ok">78 jours</span></td></tr>
+      <tr><td>ntfy.emplettes.eu</td><td><span class="etiq e-ok">78 jours</span></td></tr></table></div>
+  </div>
+  <div class="deux">
+    <div class="cadre"><h3 style="margin-top:0">Mises à jour du système</h3>
+      <p>7 mises à jour de sécurité en attente (openssl, nginx, linux-image…). Les mises à jour de sécurité s'installent aussi seules chaque nuit.</p>
+      <div class="actions"><button class="btn plein" onclick="confirmer('Installer les 7 mises à jour maintenant ?','Le serveur reste en service. Un redémarrage peut être proposé après le noyau Linux.')">Installer maintenant</button><button class="btn" onclick="info('Liste détaillée des paquets (maquette)')">Voir la liste</button></div></div>
+    <div class="cadre"><h3 style="margin-top:0">Sauvegardes</h3>
+      <table><tr><th>Date</th><th>Taille</th><th>Où</th></tr>
+      <tr><td>22/12 03:15</td><td>184 Mo</td><td>serveur + OVH</td></tr>
+      <tr><td>21/12 03:15</td><td>183 Mo</td><td>serveur + OVH</td></tr>
+      <tr><td>20/12 03:15</td><td>183 Mo</td><td>serveur + OVH</td></tr></table>
+      <div class="actions"><button class="btn" onclick="info('Sauvegarde lancée (maquette)')">Sauvegarder maintenant</button><button class="btn" onclick="info('Téléchargement de la dernière sauvegarde (maquette)')">Télécharger la dernière</button></div></div>
+  </div>
+  <div class="note"><b>À discuter.</b> Redémarrer tout le serveur depuis cette page ? Je le propose seulement avec une double confirmation. Les 14 dernières sauvegardes sont gardées.</div>
+</section>
+
+<!-- ---------- SERVICES ---------- -->
+<section class="ecran" id="e-services">
+  <h2>Services</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Plateforme OVH › Services</div>
+  <table>
+    <tr><th>Service</th><th>Rôle</th><th>État</th><th>Depuis</th><th></th></tr>
+    <tr class="clic" onclick="service('Mosquitto')"><td><b>Mosquitto</b></td><td>Synchronisation entre appareils (MQTT)</td><td><span class="etiq e-ok">En marche</span></td><td>9 jours</td><td><button class="btn petit">Détail</button></td></tr>
+    <tr class="clic" onclick="service('ntfy')"><td><b>ntfy</b></td><td>Notifications et messages du foyer</td><td><span class="etiq e-ok">En marche</span></td><td>9 jours</td><td><button class="btn petit">Détail</button></td></tr>
+    <tr class="clic" onclick="service('Relais mail')"><td><b>Relais mail</b></td><td>Envoi des listes par mail (listes@emplettes.eu)</td><td><span class="etiq e-ok">En marche</span></td><td>9 jours</td><td><button class="btn petit">Détail</button></td></tr>
+    <tr class="clic" onclick="service('Nginx')"><td><b>Nginx</b></td><td>Site, application web, téléchargements</td><td><span class="etiq e-ok">En marche</span></td><td>2 jours</td><td><button class="btn petit">Détail</button></td></tr>
+    <tr class="clic" onclick="service('Console')"><td><b>Console</b></td><td>Cette page d'administration</td><td><span class="etiq e-ok">En marche</span></td><td>2 jours</td><td><button class="btn petit">Détail</button></td></tr>
+  </table>
+  <div class="cadre" id="detail-service" style="margin-top:14px">
+    <h3 style="margin-top:0" id="ds-titre">Mosquitto</h3>
+    <div class="trois">
+      <div><div class="lib">Appareils connectés</div><b style="font-size:22px">9</b></div>
+      <div><div class="lib">Messages reçus aujourd'hui</div><b style="font-size:22px">1 284</b></div>
+      <div><div class="lib">Messages gardés (état des foyers)</div><b style="font-size:22px">3 902</b></div>
+    </div>
+    <div class="actions"><button class="btn" onclick="confirmer('Relancer ce service ?','Les appareils se reconnectent seuls en quelques secondes.')">Relancer</button><button class="btn" onclick="info('Test : un message envoyé et reçu en 38 ms (maquette)')">Tester</button></div>
+    <pre class="journal">22/12 13:02:11  Nouvelle connexion de appareil-7f3a (foyer 4K9T)
+22/12 13:02:11  Abonnement chf/mqtt.emplettes.eu/4K9T/#
+22/12 13:01:47  Déconnexion de appareil-21bc
+22/12 12:58:30  Nouvelle connexion de appareil-21bc (foyer 4K9T)
+22/12 12:40:05  Nouvelle connexion de appareil-c002 (foyer ZP2M)</pre>
+  </div>
+  <div class="note"><b>À discuter.</b> Un clic sur une ligne ouvre le détail en dessous : chiffres propres au service, bouton Relancer, bouton Tester et les dernières lignes de son journal.</div>
+</section>
+
+<!-- ---------- SÉCURITÉ ---------- -->
+<section class="ecran" id="e-securite">
+  <h2>Sécurité</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Plateforme OVH › Sécurité</div>
+  <div class="tuiles">
+    <div class="tuile"><div class="lib">Adresses bloquées (fail2ban)</div><div class="val">37</div><div class="sous">tentatives d'intrusion SSH</div></div>
+    <div class="tuile"><div class="lib">Pare-feu</div><div class="val">Actif</div><div class="sous">ports 22, 80, 443, 8883</div></div>
+    <div class="tuile"><div class="lib">Connexions à la console</div><div class="val">2</div><div class="sous">ces 7 derniers jours</div></div>
+  </div>
+  <h3>Dernières connexions</h3>
+  <table><tr><th>Date</th><th>Qui</th><th>Par</th><th>D'où</th></tr>
+  <tr><td>22/12 13:48</td><td>aristide</td><td>Console</td><td>Freebox · France</td></tr>
+  <tr><td>22/12 13:20</td><td>debian</td><td>SSH (clé)</td><td>Freebox · France</td></tr>
+  <tr><td>18/12 09:12</td><td>deploiement</td><td>GitHub (publication)</td><td>GitHub Actions</td></tr></table>
+  <h3>Adresses bloquées récemment</h3>
+  <table><tr><th>Adresse</th><th>Pays</th><th>Essais</th><th>Bloquée jusqu'à</th><th></th></tr>
+  <tr><td>45.148.10.xx</td><td>Pays-Bas</td><td>12</td><td>23/12 01:10</td><td><button class="btn petit" onclick="info('Adresse débloquée (maquette)')">Débloquer</button></td></tr>
+  <tr><td>218.92.0.xx</td><td>Chine</td><td>40</td><td>23/12 00:42</td><td><button class="btn petit" onclick="info('Adresse débloquée (maquette)')">Débloquer</button></td></tr></table>
+</section>
+
+<!-- ---------- ACTIONS ---------- -->
+<section class="ecran" id="e-actions">
+  <h2>Actions et journaux</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Plateforme OVH › Actions et journaux</div>
+  <div class="deux">
+    <div class="cadre"><h3 style="margin-top:0">Actions toutes prêtes</h3>
+      <table>
+        <tr><td>Relancer tous les services</td><td><button class="btn petit" onclick="confirmer('Relancer tous les services ?','Coupure de quelques secondes.')">Lancer</button></td></tr>
+        <tr><td>Vider le cache du site</td><td><button class="btn petit" onclick="info('Fait (maquette)')">Lancer</button></td></tr>
+        <tr><td>Renouveler les certificats</td><td><button class="btn petit" onclick="info('Fait (maquette)')">Lancer</button></td></tr>
+        <tr><td>Tester l'envoi d'un mail</td><td><button class="btn petit" onclick="info('Mail de test envoyé à votre adresse (maquette)')">Lancer</button></td></tr>
+        <tr><td>Envoyer une notification de test</td><td><button class="btn petit" onclick="info('Notification envoyée (maquette)')">Lancer</button></td></tr>
+        <tr><td>Redémarrer le serveur</td><td><button class="btn petit danger" onclick="confirmer('Redémarrer le serveur ?','Tout s\'arrête environ 1 minute. Tapez REDÉMARRER pour confirmer.',true)">Lancer</button></td></tr>
+      </table></div>
+    <div class="cadre"><h3 style="margin-top:0">Journaux</h3>
+      <div class="barre-outils"><select style="max-width:200px"><option>Tous les services</option><option>Mosquitto</option><option>ntfy</option><option>Relais mail</option><option>Nginx</option><option>Système</option></select><select style="max-width:160px"><option>Dernière heure</option><option>Aujourd'hui</option><option>7 jours</option></select><input type="search" placeholder="Chercher dans le journal"></div>
+      <pre class="journal">13:02:11 mosquitto  Nouvelle connexion appareil-7f3a
+13:01:02 relais     Mail envoyé (liste « Leclerc 22/12 ») à 2 destinataires
+12:58:44 nginx      GET /telechargements/Emplettes.apk 200 77 Mo
+12:55:10 ntfy       Message publié sur foyer-4K9T
+12:41:37 système    fail2ban : 45.148.10.xx bloquée
+12:30:00 système    Vérification des mises à jour : 7 en attente</pre></div>
+  </div>
+  <div class="cadre"><h3 style="margin-top:0">Historique des actions</h3>
+    <div class="fil"><div><b>Relance de ntfy</b> par aristide<br><small>20/12 18:04 · réussi</small></div><div><b>Installation de 3 mises à jour</b> par aristide<br><small>15/12 10:22 · réussi</small></div></div></div>
+  <div class="note"><b>À discuter.</b> Je propose des actions toutes prêtes plutôt qu'un vrai terminal (shell) dans le navigateur : c'est plus sûr et suffisant au quotidien. Le terminal reste possible en SSH depuis votre PC. Voulez-vous quand même un terminal ici ? Quelles autres actions vous manquent ?</div>
+</section>
+
+<!-- ---------- CLIENTS ---------- -->
+<section class="ecran" id="e-clients">
+  <h2>Clients et usage</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Application Emplettes › Clients et usage</div>
+  <div class="tuiles">
+    <div class="tuile"><div class="lib">Foyers créés</div><div class="val">21</div><div class="sous">+3 ce mois</div></div>
+    <div class="tuile"><div class="lib">Foyers actifs (7 j)</div><div class="val">14</div></div>
+    <div class="tuile"><div class="lib">Appareils connus</div><div class="val">38</div><div class="sous">Android 24 · Windows 6 · Web 8</div></div>
+    <div class="tuile"><div class="lib">Utilisateurs seuls</div><div class="val">?</div><div class="sous">invisibles sans foyer</div></div>
+    <div class="tuile"><div class="lib">Téléchargements (30 j)</div><div class="val">112</div><div class="sous">APK 81 · Windows 31</div></div>
+  </div>
+  <div class="onglets" data-groupe="cli"><button class="actif" data-o="cli-foyers">Foyers</button><button data-o="cli-versions">Versions installées</button><button data-o="cli-activite">Activité</button></div>
+  <div data-p="cli-foyers">
+    <div class="barre-outils"><input type="search" placeholder="Chercher un foyer"><select style="max-width:180px"><option>Tous</option><option>Actifs</option><option>Inactifs depuis 30 j</option></select></div>
+    <table>
+      <tr><th>Foyer</th><th>Créé le</th><th>Membres</th><th>Appareils</th><th>Dernière activité</th><th>Messages (7 j)</th></tr>
+      <tr class="clic" onclick="aller('foyer')"><td><b>Foyer 4K9T</b></td><td>26/10</td><td>3</td><td>5</td><td>il y a 2 min</td><td>912</td></tr>
+      <tr class="clic" onclick="aller('foyer')"><td><b>Foyer ZP2M</b></td><td>14/11</td><td>2</td><td>3</td><td>il y a 1 h</td><td>210</td></tr>
+      <tr class="clic" onclick="aller('foyer')"><td><b>Foyer 7HQA</b></td><td>02/12</td><td>4</td><td>4</td><td>hier</td><td>145</td></tr>
+      <tr class="clic" onclick="aller('foyer')"><td><b>Foyer B3RX</b></td><td>19/11</td><td>1</td><td>2</td><td>il y a 34 jours</td><td>0</td></tr>
+    </table>
+  </div>
+  <div data-p="cli-versions" style="display:none">
+    <table><tr><th>Version</th><th>Android</th><th>Windows</th><th>Web</th></tr>
+    <tr><td>1.0.4</td><td>9</td><td>2</td><td>8</td></tr><tr><td>1.0.3</td><td>12</td><td>3</td><td>—</td></tr><tr><td>1.0.2 et avant</td><td>3</td><td>1</td><td>—</td></tr></table>
+  </div>
+  <div data-p="cli-activite" style="display:none">
+    <div class="cadre"><h3 style="margin-top:0">Appareils connectés par heure · aujourd'hui</h3><div class="graph" id="graph2"></div><div class="graph-axe"><span>0 h</span><span>12 h</span><span>23 h</span></div></div>
+  </div>
+  <div class="note"><b>À discuter.</b> Les données des foyers sont chiffrées : la console voit le nombre de foyers, d'appareils et de messages, jamais le contenu des listes ni les noms des membres. Les foyers apparaissent par leur code. Les utilisateurs « seuls » (sans foyer) ne parlent pas au serveur, donc ils sont invisibles. Faut-il que l'application envoie un petit signal anonyme au démarrage pour les compter ?</div>
+</section>
+
+<!-- ---------- FICHE FOYER ---------- -->
+<section class="ecran" id="e-foyer">
+  <h2>Foyer 4K9T</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › <a href="#clients">Clients et usage</a> › Foyer 4K9T</div>
+  <div class="deux">
+    <div class="cadre"><h3 style="margin-top:0">Appareils</h3>
+      <table><tr><th>Appareil</th><th>Système</th><th>Version</th><th>Vu</th></tr>
+      <tr><td>appareil-7f3a</td><td>Android</td><td>1.0.4</td><td>il y a 2 min</td></tr>
+      <tr><td>appareil-21bc</td><td>Android</td><td>1.0.3</td><td>il y a 1 h</td></tr>
+      <tr><td>appareil-90de</td><td>Windows</td><td>1.0.4</td><td>hier</td></tr>
+      <tr><td>appareil-c7e1</td><td>Web</td><td>1.0.4</td><td>il y a 3 jours</td></tr>
+      <tr><td>appareil-0b55</td><td>Android</td><td>1.0.1</td><td>il y a 41 jours</td></tr></table></div>
+    <div class="cadre"><h3 style="margin-top:0">Activité</h3>
+      <div>Messages synchronisés : 912 sur 7 jours</div><div>Mails envoyés par le relais : 6</div><div>Notifications : 23</div><div>Volume gardé sur le serveur : 1,8 Mo</div>
+      <div class="actions"><button class="btn" onclick="confirmer('Oublier les appareils inactifs depuis 30 jours ?','Ils devront rejoindre le foyer à nouveau avec le code.')">Oublier les appareils inactifs</button><button class="btn danger" onclick="confirmer('Supprimer ce foyer du serveur ?','Toutes ses données gardées sur le serveur seront effacées. Les appareils gardent leur copie locale.',true)">Supprimer le foyer</button></div></div>
+  </div>
+</section>
+
+<!-- ---------- CATALOGUES ---------- -->
+<section class="ecran" id="e-catalogues">
+  <h2>Catalogues</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Application Emplettes › Catalogues</div>
+  <div class="onglets" data-groupe="cat"><button class="actif" data-o="cat-produits">Produits</button><button data-o="cat-marques">Marques</button><button data-o="cat-recettes">Recettes</button><button data-o="cat-publi">Publications</button><button data-o="cat-examen">À examiner <span class="etiq e-att">5</span></button></div>
+  <div data-p="cat-produits">
+    <div class="barre-outils"><input type="search" placeholder="Chercher un produit, un secteur, un rayon"><button class="btn" onclick="info('Tout déplier (maquette)')">⇊ Tout déplier</button><button class="btn" onclick="info('Tout replier (maquette)')">⇈ Tout replier</button><button class="btn plein" onclick="info('Nouveau produit (maquette)')">+ Produit</button><span style="margin-left:auto;color:var(--t2);font-size:13px">32 rayons · 140 secteurs · 2 575 produits</span></div>
+    <div class="deux" style="grid-template-columns:2fr 3fr">
+      <div class="cadre arbre">
+        <div class="r">▾ Crèmerie</div>
+        <div class="s">▾ Yaourts</div>
+        <div class="p choisi">Yaourt nature</div>
+        <div class="p">Yaourt aux fruits</div>
+        <div class="p">Yaourt grec</div>
+        <div class="s">▸ Fromages à la coupe 🔔</div>
+        <div class="s">▸ Beurre et crème</div>
+        <div class="r">▸ Fruits et légumes</div>
+        <div class="r">▸ Boucherie</div>
+        <div class="r">▸ Épicerie salée</div>
+        <div class="r">▸ Boissons</div>
+      </div>
+      <div class="cadre"><h3 style="margin-top:0">Yaourt nature</h3>
+        <label class="champ"><span>Nom</span><input type="text" value="Yaourt nature"></label>
+        <div class="deux"><label class="champ"><span>Rayon</span><select><option>Crèmerie</option></select></label><label class="champ"><span>Secteur</span><select><option>Yaourts</option></select></label></div>
+        <label class="champ"><span>Mots de recherche</span><input type="text" value="yaourt, yogourt, laitage"></label>
+        <div><b>Marques connues :</b> Danone, Yaos, Les 2 Vaches, Marque repère</div>
+        <div><b>Utilisé par :</b> 11 foyers · présent dans 7 recettes</div>
+        <div class="actions"><button class="btn plein" onclick="info('Modifications gardées dans la version candidate (maquette)')">Enregistrer</button><button class="btn" onclick="info('Historique du produit (maquette)')">Historique</button><button class="btn danger" onclick="confirmer('Retirer ce produit du catalogue ?','Il restera dans les listes déjà faites.')">Retirer</button></div></div>
+    </div>
+  </div>
+  <div data-p="cat-marques" style="display:none">
+    <div class="barre-outils"><input type="search" placeholder="Chercher une marque"><span style="margin-left:auto;color:var(--t2);font-size:13px">2 480 marques</span></div>
+    <table><tr><th>Marque</th><th>Domaine</th><th>Produits</th><th>Foyers</th></tr>
+    <tr><td>Danone</td><td>Alimentaire</td><td>34</td><td>12</td></tr><tr><td>Yaos</td><td>Alimentaire</td><td>3</td><td>4</td></tr><tr><td>Ariel</td><td>Entretien</td><td>6</td><td>8</td></tr></table>
+  </div>
+  <div data-p="cat-recettes" style="display:none">
+    <div class="barre-outils"><input type="search" placeholder="Chercher une recette"><select style="max-width:200px"><option>Tous les types</option><option>Plats</option><option>Desserts</option><option>Entrées</option></select><span style="margin-left:auto;color:var(--t2);font-size:13px">597 recettes</span></div>
+    <table><tr><th>Recette</th><th>Type</th><th>Source</th><th>Illustration</th></tr>
+    <tr class="clic" onclick="info('Fiche recette : Caractéristiques / Ingrédients / Recette (maquette)')"><td>Blanquette de veau</td><td>Plats</td><td>Maison</td><td>✔</td></tr>
+    <tr class="clic" onclick="info('Fiche recette (maquette)')"><td>Tarte Tatin</td><td>Desserts</td><td>Emplettes</td><td>✔</td></tr>
+    <tr class="clic" onclick="info('Fiche recette (maquette)')"><td>Velouté de potiron</td><td>Entrées</td><td>Emplettes</td><td>✔</td></tr></table>
+  </div>
+  <div data-p="cat-publi" style="display:none">
+    <div class="cadre"><h3 style="margin-top:0">Version candidate 3.3</h3>
+      <p>Préparée depuis la version publiée 3.2 : <b>14 modifications sur 2 575 produits</b> · 2 marques · 1 recette.</p>
+      <div class="actions"><button class="btn" onclick="info('Liste des 14 modifications (maquette)')">Voir les modifications</button><button class="btn plein" onclick="confirmer('Publier la version 3.3 pour tous les foyers ?','Les appareils la recevront à leur prochaine connexion.')">Publier (Généraliser)</button><button class="btn danger" onclick="confirmer('Abandonner la version candidate ?','Les 14 modifications seront perdues.')">Abandonner</button></div></div>
+    <h3>Versions publiées</h3>
+    <div class="fil"><div><b>3.2</b> · 18/12 · 6 modifications<br><small><a href="#" onclick="confirmer('Revenir à la version 3.2 ?','Une version 3.4 identique à la 3.2 sera publiée.');return false">Revenir à cette version</a></small></div><div><b>3.1</b> · 02/12 · 41 modifications</div><div><b>3.0</b> · 22/11 · domaines ajoutés</div></div>
+  </div>
+  <div data-p="cat-examen" style="display:none">
+    <table><tr><th>Quoi</th><th>Proposé par</th><th>Pourquoi à examiner</th><th></th></tr>
+    <tr><td>« Yaourt Yaos nature »</td><td>Foyer ZP2M</td><td>Le nom contient une marque</td><td><button class="btn petit" onclick="info('Accepté (maquette)')">Accepter</button> <button class="btn petit" onclick="info('Corrigé en « Yaourt nature · Yaos » (maquette)')">Corriger</button> <button class="btn petit danger" onclick="info('Refusé (maquette)')">Refuser</button></td></tr>
+    <tr><td>« Pq » et « Papier toilette »</td><td>Foyer 7HQA</td><td>Doublon probable</td><td><button class="btn petit" onclick="info('Fusionnés (maquette)')">Fusionner</button> <button class="btn petit" onclick="info('Gardés (maquette)')">Garder les deux</button></td></tr></table>
+  </div>
+  <div class="note"><b>À discuter.</b> Les modifications vont d'abord dans une « version candidate », puis vous la publiez en un clic (comme Généraliser aujourd'hui). Question : la clé qui signe le catalogue resterait sur le serveur (plus simple) ou sur votre PC (plus sûr, mais il faudrait la fournir au moment de publier) ?</div>
+</section>
+
+<!-- ---------- VERSIONS ---------- -->
+<section class="ecran" id="e-versions">
+  <h2>Versions et téléchargements</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Application Emplettes › Versions et téléchargements</div>
+  <table><tr><th>Fichier</th><th>Officielle</th><th>Essai</th><th>Téléchargé (30 j)</th></tr>
+  <tr><td>Emplettes.apk (Android)</td><td>1.0.3 · 18/12</td><td>1.0.4 · 22/12</td><td>81</td></tr>
+  <tr><td>Emplettes-Installation.exe (Windows)</td><td>1.0.3 · 18/12</td><td>1.0.4 · 22/12</td><td>31</td></tr>
+  <tr><td>Emplettes-demo.apk</td><td>1.0.3 · 18/12</td><td>1.0.4 · 22/12</td><td>9</td></tr>
+  <tr><td>Application web (emplettes.eu/web)</td><td colspan="2">1.0.4 · 22/12 (une seule version)</td><td>—</td></tr></table>
+  <div class="actions"><button class="btn plein" onclick="confirmer('Passer l\'essai 1.0.4 en version officielle ?','Les utilisateurs verront la proposition de mise à jour dans l\'application.')">Passer l'essai en officielle</button><button class="btn" onclick="info('Retour à la version officielle précédente (maquette)')">Revenir à l'officielle précédente</button></div>
+  <div class="note"><b>À discuter.</b> Aujourd'hui « Clôturer la version » publie l'officielle directement. Avec ce bouton, vous pourriez essayer une version puis la passer en officielle vous-même, sans recompiler.</div>
+</section>
+
+<!-- ---------- SITE ---------- -->
+<section class="ecran" id="e-site">
+  <h2>Site emplettes.eu</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Application Emplettes › Site emplettes.eu</div>
+  <div class="tuiles">
+    <div class="tuile"><div class="lib">Visites (30 j)</div><div class="val">486</div></div>
+    <div class="tuile"><div class="lib">Page la plus vue</div><div class="val" style="font-size:20px">Accueil</div></div>
+    <div class="tuile"><div class="lib">Essais de la démo</div><div class="val">73</div></div>
+  </div>
+  <div class="deux" style="grid-template-columns:1fr 2fr;margin-top:14px">
+    <div class="cadre"><h3 style="margin-top:0">Pages</h3>
+      <table><tr class="clic"><td><b>Accueil</b></td></tr><tr class="clic"><td>Découvrir</td></tr><tr class="clic"><td>Essayer</td></tr><tr class="clic"><td>Télécharger</td></tr><tr class="clic"><td>Aide</td></tr><tr class="clic"><td>Documents (mode d'emploi, dépliant)</td></tr></table></div>
+    <div class="cadre"><h3 style="margin-top:0">Accueil · bloc « Présentation »</h3>
+      <label class="champ"><span>Titre</span><input type="text" value="Vos courses, ensemble, sans rien oublier"></label>
+      <label class="champ"><span>Texte</span><textarea rows="3">Préparez la liste à plusieurs, faites les courses dans l'ordre de vos rayons, retrouvez vos achats habituels.</textarea></label>
+      <div class="apercu-site"><div class="haut">Aperçu · emplettes.eu</div><div class="corps"><h2>Vos courses, ensemble, sans rien oublier</h2><p>Préparez la liste à plusieurs, faites les courses dans l'ordre de vos rayons, retrouvez vos achats habituels.</p></div></div>
+      <div class="actions"><button class="btn" onclick="info('Brouillon gardé (maquette)')">Garder en brouillon</button><button class="btn plein" onclick="confirmer('Publier le site ?','Les pages modifiées sont en ligne dans la minute.')">Publier</button></div></div>
+  </div>
+  <div class="note"><b>À discuter.</b> Aujourd'hui le site est fabriqué par un programme du dépôt à chaque compilation. Il faudra choisir : modifier ici seulement les textes et les images (le plus simple), ou tout le site.</div>
+</section>
+
+<!-- ---------- RETOURS ---------- -->
+<section class="ecran" id="e-retours">
+  <h2>Retours clients</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Application Emplettes › Retours clients</div>
+  <div class="barre-outils"><select style="max-width:180px"><option>Nouveaux et en cours</option><option>Tous</option><option>Traités</option></select><select style="max-width:180px"><option>Tous les types</option><option>Problème</option><option>Idée</option><option>Question</option></select><input type="search" placeholder="Chercher"></div>
+  <div class="deux">
+    <table>
+      <tr><th>Date</th><th>Type</th><th>Résumé</th><th>État</th></tr>
+      <tr class="clic" onclick="retour(0)"><td>22/12</td><td>Problème</td><td>La liste ne se synchronise plus sur ma tablette</td><td><span class="etiq e-panne">Nouveau</span></td></tr>
+      <tr class="clic" onclick="retour(1)"><td>21/12</td><td>Idée</td><td>Pouvoir scanner le code-barres d'un produit</td><td><span class="etiq e-panne">Nouveau</span></td></tr>
+      <tr class="clic" onclick="retour(2)"><td>20/12</td><td>Question</td><td>Comment ajouter mon conjoint au foyer ?</td><td><span class="etiq e-panne">Nouveau</span></td></tr>
+      <tr class="clic" onclick="retour(3)"><td>15/12</td><td>Problème</td><td>Le mail de la liste arrive en indésirable</td><td><span class="etiq e-att">En cours</span></td></tr>
+    </table>
+    <div class="cadre" id="detail-retour"></div>
+  </div>
+  <div class="note"><b>À discuter.</b> Il faut ajouter dans Emplettes (Gérer › Aide) un bouton « Envoyer une remarque » : type, texte, capture d'écran facultative, et en option le journal de Dépannage et une adresse mail pour la réponse. Répondre depuis ici enverrait un mail (par le relais) ou un message dans l'application ?</div>
+</section>
+
+<!-- ---------- RÉGLAGES ---------- -->
+<section class="ecran" id="e-reglages">
+  <h2>Réglages de la console</h2>
+  <div class="chemin"><a href="#accueil">Tableau de bord</a> › Console › Réglages</div>
+  <div class="deux">
+    <div class="cadre"><h3 style="margin-top:0">Comptes</h3>
+      <table><tr><th>Identifiant</th><th>Droits</th><th>Code 6 chiffres</th></tr><tr><td>aristide</td><td>Tout</td><td><span class="etiq e-ok">Actif</span></td></tr></table>
+      <div class="actions"><button class="btn" onclick="info('Changer le mot de passe (maquette)')">Changer le mot de passe</button><button class="btn" onclick="info('Nouveau QR code pour le téléphone (maquette)')">Réassocier le téléphone</button><button class="btn" onclick="info('Ajouter un compte (maquette)')">+ Compte</button></div></div>
+    <div class="cadre"><h3 style="margin-top:0">Alertes</h3>
+      <label><input type="checkbox" checked> Service arrêté</label><br>
+      <label><input type="checkbox" checked> Disque plein à plus de 80 %</label><br>
+      <label><input type="checkbox" checked> Certificat qui expire dans moins de 15 jours</label><br>
+      <label><input type="checkbox" checked> Nouveau retour client</label><br>
+      <label><input type="checkbox"> Nouvelle version candidate du catalogue</label>
+      <label class="champ"><span>Prévenir par</span><select><option>Notification sur le téléphone (ntfy)</option><option>Mail</option><option>Les deux</option></select></label></div>
+  </div>
+  <div class="note"><b>À discuter.</b> Un seul compte (vous) au départ. Faut-il prévoir d'autres comptes avec moins de droits, par exemple quelqu'un qui ne gère que les catalogues ?</div>
+</section>
+
+</main>
+</div>
+
+<div id="voile"><div id="fenetre"><h3 id="f-titre"></h3><p id="f-texte"></p><input type="text" id="f-saisie" style="display:none;margin-bottom:10px" placeholder="Tapez le mot demandé"><div class="actions" style="justify-content:flex-end"><button class="btn" onclick="fermer()">Annuler</button><button class="btn plein" onclick="fermer();info('Rien n\'a été fait : c\'est une maquette.')">Confirmer</button></div></div></div>
+<div id="message"></div>
+
+<script>
+const ecrans=[...document.querySelectorAll('.ecran')].map(e=>e.id.slice(2));
+function montrer(){
+  let id=location.hash.slice(1)||'accueil'; if(!ecrans.includes(id)) id='accueil';
+  document.querySelectorAll('.ecran').forEach(e=>e.classList.toggle('visible',e.id==='e-'+id));
+  const parent={foyer:'clients'}[id]||id;
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('actif',a.dataset.e===parent));
+  document.querySelector('nav').classList.remove('ouvert');
+  window.scrollTo(0,0);
+}
+function aller(id){location.hash=id}
+function entrer(){document.body.classList.add('connecte');sessionStorage.cnx=1;montrer()}
+function sortir(){document.body.classList.remove('connecte');sessionStorage.removeItem('cnx')}
+if(sessionStorage.cnx) document.body.classList.add('connecte');
+window.addEventListener('hashchange',montrer); montrer();
+let minuteur;
+function info(t){const m=document.getElementById('message');m.textContent=t;m.style.display='block';clearTimeout(minuteur);minuteur=setTimeout(()=>m.style.display='none',2600)}
+function confirmer(titre,texte,saisie){document.getElementById('f-titre').textContent=titre;document.getElementById('f-texte').textContent=texte;document.getElementById('f-saisie').style.display=saisie?'block':'none';document.getElementById('voile').classList.add('ouvert')}
+function fermer(){document.getElementById('voile').classList.remove('ouvert')}
+document.getElementById('voile').addEventListener('click',e=>{if(e.target.id==='voile')fermer()});
+document.getElementById('voirNotes').addEventListener('change',e=>document.body.classList.toggle('sans-notes',!e.target.checked));
+// Onglets
+document.querySelectorAll('.onglets').forEach(g=>g.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  g.querySelectorAll('button').forEach(x=>x.classList.toggle('actif',x===b));
+  g.querySelectorAll('button').forEach(x=>{const p=document.querySelector('[data-p="'+x.dataset.o+'"]');if(p)p.style.display=x===b?'':'none'});
+})));
+// Arbre du catalogue
+document.querySelectorAll('.arbre .p').forEach(p=>p.addEventListener('click',()=>{document.querySelectorAll('.arbre .p').forEach(x=>x.classList.remove('choisi'));p.classList.add('choisi');info('Fiche de « '+p.textContent+' » (maquette)')}));
+// Graphiques
+function graph(id,valeurs){const g=document.getElementById(id),max=Math.max(...valeurs);valeurs.forEach(v=>{const i=document.createElement('i');i.style.height=(v/max*100)+'%';i.title=v;g.appendChild(i)})}
+graph('graph1',[820,910,760,1020,1180,1440,1310,890,950,1010,1120,1390,1520,1284]);
+graph('graph2',[0,0,0,0,0,1,2,4,6,5,7,9,8,6,4,5,7,9,8,6,4,3,1,0]);
+// Services
+const svc={Mosquitto:['Appareils connectés','9','Messages reçus aujourd\'hui','1 284','Messages gardés (état des foyers)','3 902'],
+ ntfy:['Abonnés','27','Messages aujourd\'hui','58','Notifications Android (Firebase)','41'],
+ 'Relais mail':['Mails envoyés aujourd\'hui','6','Échecs (7 j)','0','Boîte d\'envoi','listes@emplettes.eu'],
+ Nginx:['Requêtes aujourd\'hui','8 140','Téléchargements aujourd\'hui','5','Erreurs (7 j)','12'],
+ Console:['Connexions (7 j)','2','Actions (7 j)','4','Version','maquette']};
+function service(n){const d=svc[n];document.getElementById('ds-titre').textContent=n;
+  const c=document.querySelectorAll('#detail-service .trois > div');c.forEach((x,i)=>{x.innerHTML='<div class="lib">'+d[i*2]+'</div><b style="font-size:22px">'+d[i*2+1]+'</b>'});
+  document.getElementById('detail-service').scrollIntoView({behavior:'smooth'})}
+// Retours
+const retours=[
+ ['La liste ne se synchronise plus sur ma tablette','Problème','22/12 · Android 1.0.3 · foyer 4K9T · journal de Dépannage joint','Depuis hier soir, le voyant reste orange et les articles ajoutés sur le téléphone n\'arrivent pas sur la tablette.'],
+ ['Pouvoir scanner le code-barres d\'un produit','Idée','21/12 · Web 1.0.4 · sans foyer','Ce serait pratique pour ajouter un produit en le scannant dans le placard.'],
+ ['Comment ajouter mon conjoint au foyer ?','Question','20/12 · Android 1.0.4 · foyer 7HQA','Je ne trouve pas où donner le code.'],
+ ['Le mail de la liste arrive en indésirable','Problème','15/12 · Windows 1.0.3 · foyer ZP2M','Chez Orange, le mail arrive dans les spams.']];
+function retour(i){const r=retours[i];document.getElementById('detail-retour').innerHTML=
+ '<h3 style="margin-top:0">'+r[0]+'</h3><div><span class="etiq e-neutre">'+r[1]+'</span> <small style="color:var(--t2)">'+r[2]+'</small></div><p>'+r[3]+'</p>'+
+ '<label class="champ"><span>Réponse</span><textarea rows="3" placeholder="Votre réponse"></textarea></label>'+
+ '<label class="champ"><span>État</span><select><option>Nouveau</option><option>En cours</option><option>Traité</option><option>Sans suite</option></select></label>'+
+ '<div class="actions"><button class="btn plein" onclick="info(\'Réponse envoyée (maquette)\')">Envoyer la réponse</button><button class="btn" onclick="info(\'Transformé en point de « Retours » pour le fil de génération (maquette)\')">Créer un point à corriger</button></div>'}
+retour(0);
+</script>
+</body>
+</html>
